@@ -1,3 +1,4 @@
+import { language, setLanguage, onLanguage, t } from "./i18n.js";
 const fonts = {
   mono: '"PT Mono", monospace',
   plex: '"IBM Plex Mono", monospace',
@@ -75,7 +76,7 @@ function apply() {
   for (const id of ["size", "width", "leading"])
     byId(id + "Value").textContent =
       id === "leading"
-        ? Number(prefs[id]).toLocaleString("ru")
+        ? Number(prefs[id]).toLocaleString(language)
         : prefs[id] + " px";
   for (const control of byId("palettes").children) {
     const variant = palettes[control.value][theme];
@@ -106,7 +107,9 @@ export function settings() {
     swatch.ariaHidden = "true";
     swatch.textContent = "Аа";
     swatch.style.fontFamily = fonts[preset.font];
-    button.append(swatch, preset.label);
+    const label = document.createTextNode("");
+    button.append(swatch, label);
+    onLanguage(() => (label.data = t(preset.label)));
     button.onclick = () => {
       prefs.palette = id;
       persist();
@@ -125,6 +128,9 @@ export function settings() {
     resetControls();
     persist();
   };
+  byId("language").value = language;
+  byId("language").onchange = (e) => setLanguage(e.target.value);
+  onLanguage(apply);
   media.addEventListener("change", apply);
   apply();
   for (const button of document.querySelectorAll("[data-pane]")) {
@@ -136,11 +142,15 @@ export function settings() {
       }
     };
   }
-  byId("settingsBtn").onclick = () => {
+  function drawPreview() {
     byId("previewLine").textContent = (
       document.querySelector(".tiptap p")?.textContent ||
-      "К вечеру вода поднялась до нижней ступеньки."
+      t("К вечеру вода поднялась до нижней ступеньки.")
     ).slice(0, 100);
+  }
+  onLanguage(drawPreview);
+  byId("settingsBtn").onclick = () => {
+    drawPreview();
     byId("settings").showModal();
   };
   byId("closeSettings").onclick = () => byId("settings").close();

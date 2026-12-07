@@ -1,3 +1,5 @@
+import { installContextMenu } from "./context-menu.js";
+import { t, onLanguage, language, bindChrome } from "./i18n.js";
 import "./style.css";
 import { initLayout, stats } from "./layout.js";
 import { FileTree, parentOf, normalize } from "./tree.js";
@@ -13,6 +15,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { icon } from "./icons.js";
 import { mountEditor, blank, sample, escapeHtml } from "./editor.js";
 
+bindChrome(document.body);
 const $ = (selector) => document.querySelector(selector);
 for (const el of document.querySelectorAll("[data-icon]"))
   el.outerHTML = icon(el.dataset.icon);
@@ -28,9 +31,14 @@ let folders = [],
   pending = new Map(),
   saving = Promise.resolve();
 const draftKey = (id) => "folio.draft." + id;
-const status = (text) => ($("#status").textContent = text);
+let statusKey = "Открытие…";
+const status = (text) => {
+  statusKey = text;
+  $("#status").textContent = t(text);
+};
 function report(err) {
-  $("#error").textContent = String(err);
+  $("#error").dataset.message = String(err);
+  $("#error").textContent = t(String(err));
   $("#error").hidden = false;
   status("Требуется внимание");
 }
@@ -57,7 +65,7 @@ function mode(raw) {
   $("#source").hidden = !raw;
   $("#editor").hidden = raw;
   $("#toolbar").hidden = raw;
-  $("#sourceToggle").textContent = raw ? "Визуально" : "Markdown";
+  $("#sourceToggle").textContent = raw ? t("Визуально") : "Markdown";
   $("#sourceToggle").setAttribute("aria-pressed", String(raw));
 }
 function renderMarkdown(raw, forceSource) {
@@ -98,16 +106,18 @@ async function updateCloud() {
   field.textContent =
     [
       "",
-      "iCloud · в очереди",
-      "iCloud · отправка…",
-      "iCloud · загружено",
-      "iCloud · ошибка отправки",
+      t("iCloud · в очереди"),
+      t("iCloud · отправка…"),
+      t("iCloud · загружено"),
+      t("iCloud · ошибка отправки"),
     ][value] || "";
   field.classList.toggle("cloud-error", value === 4);
   field.title =
     value === 4
-      ? "Файл сохранён в папке. Проверьте сеть и учётную запись в настройках iCloud Drive."
-      : "Статус файла по данным macOS";
+      ? t(
+          "Файл сохранён в папке. Проверьте сеть и учётную запись в настройках iCloud Drive.",
+        )
+      : t("Статус файла по данным macOS");
 }
 function countWords() {
   const plain = sourceMode ? liveText : editor.getText();
@@ -131,7 +141,7 @@ function stage() {
   } catch {
     /* The file save below remains active. */
   }
-  $("#crumb").textContent = title || "Без названия";
+  $("#crumb").textContent = title || t("Без названия");
   const label = $(".note.selected span");
   if (label) label.textContent = $("#crumb").textContent;
   status("Сохранение…");
@@ -160,8 +170,9 @@ function flush() {
           localStorage.setItem(draftKey(id), JSON.stringify(newer));
         }
         if (saved.conflict) {
+          $("#notice").dataset.conflict = saved.title;
           $("#notice").textContent =
-            "Файл изменился снаружи. Ваши правки сохранены отдельно: " +
+            t("Файл изменился снаружи. Ваши правки сохранены отдельно: ") +
             saved.title +
             ".md";
           $("#notice").hidden = false;
@@ -209,8 +220,8 @@ async function refresh() {
   drawList();
 }
 function folderOptions(select, selected) {
-  select.replaceChildren(new Option("Корень хранилища", ""));
-  for (const path of [...folders].sort((a, b) => a.localeCompare(b, "ru")))
+  select.replaceChildren(new Option(t("Корень хранилища"), ""));
+  for (const path of [...folders].sort((a, b) => a.localeCompare(b, language)))
     select.add(new Option(path, path));
   select.value = selected;
 }
@@ -260,7 +271,7 @@ for (const [id, fn] of [
       await fn();
       d.close();
     } catch (err) {
-      d.querySelector("p").textContent = String(err);
+      d.querySelector("p").textContent = t(String(err));
     }
   };
 }
@@ -308,7 +319,7 @@ async function blankTab() {
 async function quickOpen() {
   const { notes } = await invoke("entries", { query: "" });
   picker(
-    "Открыть документ",
+    t("Открыть документ"),
     notes.map((r) => ({
       name: r.relative || r.title,
       run: action(() => openDoc(r.id)),
@@ -363,7 +374,7 @@ async function openDoc(id) {
   current = id;
   action(updateCloud)();
   $("#title").value = latest?.title ?? title;
-  $("#crumb").textContent = $("#title").value || "Без названия";
+  $("#crumb").textContent = $("#title").value || t("Без названия");
   localStorage.setItem("folio.current", id);
   $("#scroll").scrollTop = remembered?.scroll || 0;
   countWords();
@@ -386,7 +397,7 @@ function selectFilter(value) {
 async function newDoc(title = "", content = blank, plain = "") {
   await flush();
   const id = await invoke("create_note", {
-    title,
+    title: title || (language === "en" ? t("Без названия") : ""),
     content:
       typeof content === "string"
         ? content
@@ -428,7 +439,7 @@ $("#export").onclick = action(async () => {
   if (!current) return;
   if (sourceMode)
     loadContent(editor.markdown.parse(splitProperties(liveText).body));
-  const title = $("#title").value || "Без названия";
+  const title = $("#title").value || t("Без названия");
   const html =
     '<!doctype html><html lang="ru"><meta charset="utf-8"><title>' +
     escapeHtml(title) +
@@ -476,16 +487,20 @@ $("#history").onclick = action(async () => {
   const versions = await invoke("versions", { id: current });
   $("#versions").replaceChildren();
   if (!versions.length)
-    $("#versions").textContent = "Здесь появятся предыдущие редакции.";
+    $("#versions").textContent = t("Здесь появятся предыдущие редакции.");
   for (const v of versions) {
     const b = document.createElement("button");
     b.textContent =
-      new Date(v.saved * 1000).toLocaleString("ru") +
+      new Date(v.saved * 1000).toLocaleString(language) +
       " · " +
-      (v.title || "Без названия");
+      (v.title || t("Без названия"));
     b.onclick = action(async () => {
       const [title, content] = await invoke("read_version", { id: v.id });
-      await newDoc((title || "Без названия") + " (копия)", content, content);
+      await newDoc(
+        (title || t("Без названия")) + t(" (копия)"),
+        content,
+        content,
+      );
       $("#dialog").close();
     });
     $("#versions").append(b);
@@ -681,4 +696,84 @@ async function start() {
   });
 }
 $("#notice").onclick = () => ($("#notice").hidden = true);
+
+installContextMenu(
+  editor,
+  (target) => {
+    const item = (label, run) => ({ label, run });
+    const tab = target.closest("[data-tab-id]");
+    if (tab)
+      return [
+        item("Новая вкладка", blankTab),
+        item("Закрыть вкладку", () => closeTab(Number(tab.dataset.tabId))),
+      ];
+    const note = target.closest("[data-note-id]");
+    if (note) {
+      const row = rows.find((r) => r.id === Number(note.dataset.noteId));
+      if (!row) return [];
+      return [
+        item("Открыть документ", () => openDoc(row.id)),
+        item("Изменить название", async () => {
+          await openDoc(row.id);
+          $("#title").focus();
+          $("#title").select();
+        }),
+        item("Переместить в папку…", () => showMove(row)),
+        item(
+          row.favorite ? "Удалить из избранного" : "Добавить в избранное",
+          async () => {
+            const value = !row.favorite;
+            await invoke("favorite", { id: row.id, value });
+            if (current === row.id) {
+              $("#star").classList.toggle("on", value);
+              $("#star").setAttribute("aria-pressed", String(value));
+            }
+            await refresh();
+          },
+        ),
+      ];
+    }
+    const folder = target.closest("[data-folder]");
+    if (folder) {
+      const select = () => {
+        tree.select(folder.dataset.folder);
+        drawList();
+      };
+      return [
+        item("Новый документ в папке", () => {
+          select();
+          return newDoc();
+        }),
+        item("Новая подпапка", () => {
+          select();
+          folderDialog();
+        }),
+      ];
+    }
+    if (target.closest("dialog")) return [];
+    return [
+      item("Новый документ", () => newDoc()),
+      item("Открыть документ", quickOpen),
+      item("Настройки", () => runCommand("settings")),
+    ];
+  },
+  report,
+);
+onLanguage(() => {
+  if (!$("#error").hidden)
+    $("#error").textContent = t($("#error").dataset.message);
+  if (!$("#notice").hidden)
+    $("#notice").textContent =
+      t("Файл изменился снаружи. Ваши правки сохранены отдельно: ") +
+      $("#notice").dataset.conflict +
+      ".md";
+  status(statusKey);
+  countWords();
+  tabs.draw();
+  drawList();
+  mode(sourceMode);
+  if (!current) $("#toolbar").hidden = true;
+  if (current) action(updateCloud)();
+  invoke("set_ui_language", { language }).catch(report);
+});
 start().catch(report);

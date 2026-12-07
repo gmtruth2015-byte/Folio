@@ -203,6 +203,99 @@ fn move_note(state: State<Library>, id: i64, folder: String) -> Result<()> {
     state.db()?.move_note(id, &folder)
 }
 
+#[tauri::command]
+fn write_clipboard(text: String, html: Option<String>) -> Result<()> {
+    let mut cb = arboard::Clipboard::new().map_err(|_| "Буфер обмена недоступен.")?;
+    match html {
+        Some(html) => cb.set_html(html, Some(text)),
+        None => cb.set_text(text),
+    }
+    .map_err(|_| "Буфер обмена недоступен.".into())
+}
+#[tauri::command]
+fn read_clipboard() -> Result<(String, Option<String>)> {
+    let mut cb = arboard::Clipboard::new().map_err(|_| "Буфер обмена недоступен.")?;
+    let html = cb.get().html().ok().filter(|v| !v.is_empty());
+    let text = cb.get_text().unwrap_or_default();
+    if text.is_empty() && html.is_none() {
+        return Err("В буфере обмена нет текста.".into());
+    }
+    Ok((text, html))
+}
+#[tauri::command]
+fn set_ui_language(app: tauri::AppHandle, language: String) -> Result<()> {
+    #[cfg(target_os = "macos")]
+    {
+        let en = language == "en";
+        let menu = app.menu().ok_or("Menu unavailable")?;
+        // These sections match the default menu configured in install_menu.
+        let sections = [
+            (
+                "Folio",
+                "Folio",
+                vec![
+                    ("О Folio", "About Folio"),
+                    ("", ""),
+                    ("Настройки…", "Settings…"),
+                    ("", ""),
+                    ("Службы", "Services"),
+                    ("", ""),
+                    ("Скрыть Folio", "Hide Folio"),
+                    ("Скрыть остальные", "Hide Others"),
+                    ("", ""),
+                    ("Завершить Folio", "Quit Folio"),
+                ],
+            ),
+            ("Файл", "File", vec![("Закрыть вкладку", "Close Tab")]),
+            (
+                "Правка",
+                "Edit",
+                vec![
+                    ("Отменить", "Undo"),
+                    ("Повторить", "Redo"),
+                    ("", ""),
+                    ("Вырезать", "Cut"),
+                    ("Копировать", "Copy"),
+                    ("Вставить", "Paste"),
+                    ("Выделить всё", "Select All"),
+                ],
+            ),
+            ("Вид", "View", vec![("Полный экран", "Toggle Full Screen")]),
+            (
+                "Окно",
+                "Window",
+                vec![
+                    ("Свернуть", "Minimize"),
+                    ("Развернуть", "Zoom"),
+                    ("", ""),
+                    ("Закрыть окно", "Close Window"),
+                ],
+            ),
+            ("Справка", "Help", vec![]),
+        ];
+        for (section, (ru, eng, labels)) in menu.items().map_err(message)?.into_iter().zip(sections)
+        {
+            if let Some(sub) = section.as_submenu() {
+                sub.set_text(if en { eng } else { ru }).map_err(message)?;
+                for (item, (ru, eng)) in sub.items().map_err(message)?.into_iter().zip(labels) {
+                    if ru.is_empty() {
+                        continue;
+                    }
+                    let text = if en { eng } else { ru };
+                    if let Some(i) = item.as_menuitem() {
+                        i.set_text(text).map_err(message)?;
+                    }
+                    if let Some(i) = item.as_predefined_menuitem() {
+                        i.set_text(text).map_err(message)?;
+                    }
+                }
+            }
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = (app, language);
+    Ok(())
+}
 #[cfg(target_os = "macos")]
 fn install_menu(app: &tauri::App) -> tauri::Result<()> {
     use tauri::{
@@ -266,6 +359,9 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            write_clipboard,
+            read_clipboard,
+            set_ui_language,
             cloud_status,
             vault_path,
             switch_vault,

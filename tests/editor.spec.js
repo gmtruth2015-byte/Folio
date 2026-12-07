@@ -11,6 +11,16 @@ test.beforeEach(async ({ page }) => {
       transformCallback: () => 1,
       invoke: async (cmd, args) => {
         const docs = JSON.parse(localStorage.testDocs || "[]");
+        if (cmd === "set_ui_language") {
+          sessionStorage.nativeLanguage = args.language;
+          return;
+        }
+        if (cmd === "write_clipboard") {
+          sessionStorage.testClipboard = JSON.stringify([args.text, args.html]);
+          return;
+        }
+        if (cmd === "read_clipboard")
+          return JSON.parse(sessionStorage.testClipboard || '["",null]');
         if (cmd === "versions") return [];
         if (cmd === "export_html") {
           sessionStorage.testExport = args.html;
@@ -318,13 +328,11 @@ test("import, search, favorites and export remain usable in the smallest window"
 }) => {
   await page.setViewportSize({ width: 760, height: 520 });
   const name = "Глава " + "о путешествии ".repeat(12);
-  await page
-    .locator("#file")
-    .setInputFiles({
-      name: name.trim() + ".md",
-      mimeType: "text/markdown",
-      buffer: Buffer.from("## Путевые заметки\n\nЛес у реки."),
-    });
+  await page.locator("#file").setInputFiles({
+    name: name.trim() + ".md",
+    mimeType: "text/markdown",
+    buffer: Buffer.from("## Путевые заметки\n\nЛес у реки."),
+  });
   await expect(page.locator(".tiptap h2")).toHaveText("Путевые заметки");
   await page.locator("#star").click();
   await page.locator("#stars").click();
@@ -352,4 +360,260 @@ test("import, search, favorites and export remain usable in the smallest window"
     await expect(page.locator("#focus")).toBeInViewport();
     await expect(page.locator("#settingsBtn")).toBeInViewport();
   }
+});
+
+const menuItem = (page, name) =>
+  page
+    .getByRole("menuitem", { name, exact: true })
+    .or(page.getByRole("menuitemcheckbox", { name, exact: true }));
+async function contextAction(page, target, group, name) {
+  await target.click({ button: "right", position: { x: 6, y: 6 } });
+  if (group) await menuItem(page, group).click();
+  await menuItem(page, name).click();
+}
+test("switches the live interface and native menu language without editing the manuscript", async ({
+  page,
+}) => {
+  const original = await page.locator(".tiptap").innerHTML();
+  await page.locator("#settingsBtn").click();
+  await page.getByLabel("Язык интерфейса").selectOption("en");
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+  for (const name of ["Editor", "Vaults", "Appearance"])
+    await page.getByRole("button", { name, exact: true }).click();
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(page.locator("#focus")).toContainText("Hide sidebar");
+  await expect(page.locator("#words")).toContainText("Characters");
+  await expect(page.locator(".directory").first()).toHaveText("Root");
+  await expect(page.locator("#title")).toHaveValue("Дом у воды");
+  expect(await page.locator(".tiptap").innerHTML()).toBe(original);
+  await page.reload();
+  await expect(page.locator("#settingsBtn")).toHaveAccessibleName("Settings");
+  expect(await page.evaluate(() => sessionStorage.nativeLanguage)).toBe("en");
+  await contextAction(
+    page,
+    page.locator(".note").first(),
+    null,
+    "Add to favorites",
+  );
+  await expect(page.locator("#star")).toHaveAttribute("aria-pressed", "true");
+  await contextAction(
+    page,
+    page.locator(".note").first(),
+    null,
+    "Move to folder…",
+  );
+  await expect(page.locator("#moveForm")).toContainText("Vault root");
+  await page.locator("#moveForm [data-dismiss]").click();
+  await contextAction(
+    page,
+    page.locator(".directory").first(),
+    null,
+    "New subfolder",
+  );
+  await page.locator("#folderName").fill("Draft");
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await contextAction(
+    page,
+    page.locator(".directory").filter({ hasText: "Draft" }),
+    null,
+    "New document in folder",
+  );
+  await expect(page.locator("#title")).toHaveValue("Untitled");
+  await contextAction(page, page.locator(".docTab.current"), null, "Close tab");
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByLabel("Interface language").selectOption("ru");
+  await expect(page.getByRole("heading", { name: "Настройки" })).toBeVisible();
+});
+
+test("right-click text formatting, undo, redo, clipboard and Markdown persistence", async ({
+  page,
+}) => {
+  await page.locator("#new").click();
+  const body = page.locator(".tiptap");
+  await body.click();
+  await page.keyboard.insertText("First second");
+  await page.keyboard.press("Home");
+  const point = await body.locator("p").evaluate((el) => {
+    const range = document.createRange();
+    range.setStart(el.firstChild, 0);
+    range.setEnd(el.firstChild, 5);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    const r = range.getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  });
+  const clickAt = async (group, name) => {
+    await page.mouse.click(point.x, point.y, { button: "right" });
+    if (group) await menuItem(page, group).click();
+    await menuItem(page, name).click();
+  };
+  for (const [name, tag] of [
+    ["Полужирный", "strong"],
+    ["Курсив", "em"],
+    ["Подчёркнутый", "u"],
+    ["Зачёркнутый", "s"],
+  ]) {
+    await clickAt("Текст", name);
+    await expect(body.locator(tag)).toHaveText("First");
+  }
+  await clickAt(null, "Копировать");
+  expect(
+    JSON.parse(await page.evaluate(() => sessionStorage.testClipboard))[0],
+  ).toBe("First");
+  await clickAt(null, "Вырезать");
+  await expect(body).toHaveText(" second");
+  await body.focus();
+  await page.keyboard.press("Shift+F10");
+  await menuItem(page, "Вставить").click();
+  await expect(body.locator("strong")).toHaveText("First");
+  await clickAt(null, "Отменить");
+  await clickAt(null, "Повторить");
+  await expect(body).toHaveText("First second");
+  await expect
+    .poll(() =>
+      page.evaluate(() => JSON.parse(localStorage.testDocs).at(-1).content),
+    )
+    .toContain("<u>");
+  await page.reload();
+  await expect(body.locator("u")).toHaveText("First");
+  for (const [name, tag] of [
+    ["Заголовок 1", "h1"],
+    ["Заголовок 2", "h2"],
+    ["Заголовок 3", "h3"],
+    ["Абзац", "p"],
+    ["Маркированный список", "ul"],
+    ["Нумерованный список", "ol"],
+    ["Цитата", "blockquote"],
+  ]) {
+    await contextAction(page, body.locator("strong").first(), "Текст", name);
+    await expect(body.locator(tag).first()).toBeVisible();
+    if (tag === "ol")
+      await contextAction(page, body.locator("strong").first(), "Текст", name);
+  }
+});
+test("right-click table commands use the clicked cell and preserve multi-cell selection", async ({
+  page,
+}) => {
+  await page.locator("#new").click();
+  const body = page.locator(".tiptap"),
+    table = body.locator("table");
+  await contextAction(page, body.locator("p"), "Вставить таблицу", "2 × 3");
+  const cell = (r, c) => table.locator("tr").nth(r).locator("td,th").nth(c);
+  const act = (r, c, name) => contextAction(page, cell(r, c), "Таблица", name);
+  await cell(1, 0).click();
+  await page.keyboard.insertText("A");
+  await cell(2, 1).click();
+  await page.keyboard.insertText("B");
+  await act(1, 0, "Строку вверх");
+  await expect(cell(0, 0)).toHaveText("A");
+  await act(0, 0, "Строку вниз");
+  await expect(cell(1, 0)).toHaveText("A");
+  await act(1, 0, "Столбец вправо");
+  await expect(cell(1, 1)).toHaveText("A");
+  await act(1, 1, "Столбец влево");
+  await expect(cell(1, 0)).toHaveText("A");
+  await act(0, 0, "Строка выше");
+  await act(1, 0, "Строка ниже");
+  await expect(table.locator("tr")).toHaveCount(5);
+  await act(0, 0, "Столбец слева");
+  await act(0, 1, "Столбец справа");
+  await expect(table.locator("tr").first().locator("td,th")).toHaveCount(4);
+  await act(0, 0, "Удалить строку");
+  await act(0, 0, "Удалить столбец");
+  await act(0, 0, "Заголовок строки");
+  await expect(table.locator("tr").first().locator("th")).toHaveCount(0);
+  await act(1, 0, "Выбрать строку");
+  await expect(table.locator(".selectedCell")).toHaveCount(3);
+  await act(1, 1, "Объединить ячейки");
+  await expect(cell(1, 0)).toHaveAttribute("colspan", "3");
+  await act(1, 0, "Разделить ячейку");
+  await expect(table.locator("tr").nth(1).locator("td,th")).toHaveCount(3);
+  await act(1, 1, "Выбрать столбец");
+  await expect(table.locator(".selectedCell")).toHaveCount(4);
+  await act(2, 2, "Выбрать таблицу");
+  await expect(table.locator(".selectedCell")).toHaveCount(12);
+  await cell(0, 0).click();
+  await cell(0, 0).click({ button: "right" });
+  await menuItem(page, "Таблица").click();
+  for (const name of [
+    "Объединить ячейки",
+    "Разделить ячейку",
+    "Строку вверх",
+    "Столбец влево",
+  ])
+    await expect(menuItem(page, name)).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await act(1, 1, "Удалить таблицу");
+  await expect(table).toHaveCount(0);
+});
+test("plain input and spreadsheet paste through context menus", async ({
+  page,
+}) => {
+  await page.evaluate(
+    () =>
+      (sessionStorage.testClipboard = JSON.stringify([
+        "One\tTwo\nThree\tFour",
+        null,
+      ])),
+  );
+  await contextAction(
+    page,
+    page.locator(".tiptap td").first(),
+    null,
+    "Вставить",
+  );
+  await expect(page.locator(".tiptap td").nth(3)).toHaveText("Four");
+  await page.locator("#sourceToggle").click();
+  const field = page.locator("#source");
+  await field.fill("abc xyz");
+  await field.focus();
+  await field.evaluate((el) => el.setSelectionRange(0, 3));
+  await page.keyboard.press("Shift+F10");
+  await menuItem(page, "Вырезать").click();
+  await expect(field).toHaveValue(" xyz");
+  await page.keyboard.press("Shift+F10");
+  await menuItem(page, "Вставить").click();
+  await expect(field).toHaveValue("abc xyz");
+});
+
+test("every table and text context command has an English label, and copied cells keep their columns", async ({
+  page,
+}) => {
+  const labels = await import("../src/en.json", { with: { type: "json" } });
+  const table = page.locator(".tiptap table"),
+    first = table.locator("td").first();
+  const readGroup = async (group) => {
+    await first.click({ button: "right" });
+    await menuItem(page, group).click();
+    const names = await page
+      .locator(".context-menu button")
+      .evaluateAll((nodes) => nodes.map((b) => b.ariaLabel));
+    await page.keyboard.press("Escape");
+    return names;
+  };
+  const tableRu = await readGroup("Таблица"),
+    textRu = await readGroup("Текст");
+  await page.locator("#settingsBtn").click();
+  await page.getByLabel("Язык интерфейса").selectOption("en");
+  await page.locator("#closeSettings").click();
+  expect(await readGroup("Table")).toEqual(
+    tableRu.map((s) => labels.default[s]),
+  );
+  expect(await readGroup("Text")).toEqual(textRu.map((s) => labels.default[s]));
+  await contextAction(page, first, "Table", "Select row");
+  const original = await table
+    .locator("tr")
+    .nth(1)
+    .locator("td")
+    .allTextContents();
+  await contextAction(page, first, null, "Cut");
+  await expect(first).toHaveText("");
+  const [plain, html] = await page.evaluate(() =>
+    JSON.parse(sessionStorage.testClipboard),
+  );
+  expect(plain).toBe(original.join("\t"));
+  expect(html).toContain("<td");
+  await contextAction(page, first, null, "Paste");
+  await expect(table.locator("tr").nth(1).locator("td")).toHaveText(original);
 });

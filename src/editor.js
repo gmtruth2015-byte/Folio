@@ -1,5 +1,6 @@
 import { Editor } from "@tiptap/core";
-import { selectedRect, moveTableRow, moveTableColumn } from "@tiptap/pm/tables";
+import { tableActions } from "./table-actions.js";
+import { t, bindChrome, onLanguage } from "./i18n.js";
 import { Markdown } from "@tiptap/markdown";
 import { PortableTable } from "./markdown.js";
 import StarterKit from "@tiptap/starter-kit";
@@ -15,6 +16,25 @@ export const escapeHtml = (text) =>
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
+
+export function pasteGrid(view, text) {
+  if (!text?.includes("\t")) return false;
+  const rows = text
+    .replace(/\r\n?/g, "\n")
+    .replace(/\n$/, "")
+    .split("\n")
+    .map((row) => row.split("\t"));
+  const html = rows
+    .map(
+      (row) =>
+        "<tr>" +
+        row.map((cell) => "<td>" + escapeHtml(cell) + "</td>").join("") +
+        "</tr>",
+    )
+    .join("");
+  view.pasteHTML("<table>" + html + "</table>");
+  return true;
+}
 
 export function mountEditor(onUpdate) {
   const toolbar = document.querySelector("#toolbar");
@@ -38,22 +58,7 @@ export function mountEditor(onUpdate) {
       handlePaste(view, event) {
         const data = event.clipboardData;
         const text = data?.getData("text/plain");
-        if (!text?.includes("\t") || data.getData("text/html")) return false;
-        const rows = text
-          .replace(/\r\n?/g, "\n")
-          .replace(/\n$/, "")
-          .split("\n")
-          .map((row) => row.split("\t"));
-        const html = rows
-          .map(
-            (row) =>
-              "<tr>" +
-              row.map((cell) => "<td>" + escapeHtml(cell) + "</td>").join("") +
-              "</tr>",
-          )
-          .join("");
-        view.pasteHTML("<table>" + html + "</table>");
-        return true;
+        return !data?.getData("text/html") && pasteGrid(view, text);
       },
     },
     onUpdate: ({ editor }) => onUpdate(editor),
@@ -143,7 +148,7 @@ export function mountEditor(onUpdate) {
       popup(anchor);
       const label = document.createElement("div");
       label.className = "grid-label";
-      label.textContent = "Столбцы × строки";
+      label.textContent = t("Столбцы × строки");
       const grid = document.createElement("div");
       grid.className = "grid";
       menu.append(label, grid);
@@ -177,41 +182,12 @@ export function mountEditor(onUpdate) {
     "rows-3",
     (anchor) => {
       popup(anchor);
-      const rect = selectedRect(editor.state);
-      for (const [label, move, from, step, limit] of [
-        ["Строку вверх", moveTableRow, rect.top, -1, rect.map.height],
-        ["Строку вниз", moveTableRow, rect.top, 1, rect.map.height],
-        ["Столбец влево", moveTableColumn, rect.left, -1, rect.map.width],
-        ["Столбец вправо", moveTableColumn, rect.left, 1, rect.map.width],
-      ]) {
-        const to = from + step;
+      for (const item of tableActions(editor)) {
         const b = document.createElement("button");
-        b.textContent = label;
-        b.disabled = to < 0 || to >= limit;
+        b.textContent = t(item.label);
+        b.disabled = item.enabled === false;
         b.onclick = () => {
-          move({ from, to })(editor.state, editor.view.dispatch);
-          editor.view.focus();
-          close();
-        };
-        menu.append(b);
-      }
-      for (const [label, name] of [
-        ["Строка выше", "addRowBefore"],
-        ["Строка ниже", "addRowAfter"],
-        ["Столбец слева", "addColumnBefore"],
-        ["Столбец справа", "addColumnAfter"],
-        ["Объединить ячейки", "mergeCells"],
-        ["Разделить ячейку", "splitCell"],
-        ["Заголовок строки", "toggleHeaderRow"],
-        ["Удалить строку", "deleteRow"],
-        ["Удалить столбец", "deleteColumn"],
-        ["Удалить таблицу", "deleteTable"],
-      ]) {
-        const b = document.createElement("button");
-        b.textContent = label;
-        b.disabled = !editor.can()[name]();
-        b.onclick = () => {
-          command(name);
+          item.run();
           close();
         };
         menu.append(b);
@@ -236,6 +212,11 @@ export function mountEditor(onUpdate) {
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") close();
+  });
+  bindChrome(toolbar);
+  onLanguage(() => {
+    editor.view.dom.setAttribute("aria-label", t("Текст документа"));
+    close();
   });
   sync();
   return editor;

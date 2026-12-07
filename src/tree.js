@@ -1,3 +1,4 @@
+import { t, language } from "./i18n.js";
 import { icon } from "./icons.js";
 export const normalize = (path) => (path || "").replaceAll("\\", "/");
 export const parentOf = (path) =>
@@ -42,14 +43,15 @@ export class FileTree {
       const node = paths.get(path);
       const dir = document.createElement("button");
       dir.className = "directory";
+      dir.dataset.folder = path;
       dir.style.setProperty("--depth", depth);
       dir.classList.toggle("chosen", this.selected === path);
-      dir.title = path || "Корень хранилища";
+      dir.title = path || t("Корень хранилища");
       const open = !path || filtered || this.expanded.has(path);
       dir.setAttribute("aria-expanded", String(open));
       dir.innerHTML = icon("chevron-down") + icon("folder");
       const text = document.createElement("span");
-      text.textContent = path ? path.split("/").pop() : "Корень";
+      text.textContent = path ? path.split("/").pop() : t("Корень");
       dir.append(text);
       dir.onclick = () => {
         this.selected = path;
@@ -76,11 +78,12 @@ export class FileTree {
       host.append(dir);
       if (!open) return;
       node.folders
-        .sort((a, b) => a.localeCompare(b, "ru", { numeric: true }))
+        .sort((a, b) => a.localeCompare(b, language, { numeric: true }))
         .forEach((p) => render(p, depth + 1, host));
       for (const row of node.notes) {
         const line = document.createElement("div");
         line.className = "noteline";
+        line.dataset.noteId = row.id;
         line.style.setProperty("--depth", depth + 1);
         const b = document.createElement("button");
         b.className = "note";
@@ -88,7 +91,7 @@ export class FileTree {
         b.title = row.relative || row.title;
         b.innerHTML = icon("file-text");
         const name = document.createElement("span");
-        name.textContent = row.title || "Без названия";
+        name.textContent = row.title || t("Без названия");
         b.append(name);
         b.onclick = () => this.open(row.id);
         b.draggable = true;
@@ -98,8 +101,8 @@ export class FileTree {
         };
         const more = document.createElement("button");
         more.className = "moveFile";
-        more.ariaLabel = "Переместить " + name.textContent;
-        more.title = "Переместить в папку…";
+        more.ariaLabel = t("Переместить ") + name.textContent;
+        more.title = t("Переместить в папку…");
         more.innerHTML = icon("folder-input");
         more.onclick = () => this.organize(row);
         line.append(b, more);
@@ -111,7 +114,7 @@ export class FileTree {
     if (filtered && !rows.length) {
       const p = document.createElement("p");
       p.className = "empty";
-      p.textContent = "Ничего не найдено";
+      p.textContent = t("Ничего не найдено");
       container.append(p);
     }
   }

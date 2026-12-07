@@ -1,3 +1,4 @@
+import { t } from "./i18n.js";
 import { icon } from "./icons.js";
 export class Tabs {
   constructor(visit, close) {
@@ -61,9 +62,10 @@ export class Tabs {
     for (const id of this.ids) {
       const box = document.createElement("div");
       box.className = "docTab";
+      box.dataset.tabId = id;
       box.classList.toggle("current", id === this.active);
       const name =
-        this.names.get(id) || (id < 0 ? "Новая вкладка" : "Без названия");
+        this.names.get(id) || (id < 0 ? t("Новая вкладка") : t("Без названия"));
       const button = document.createElement("button");
       button.setAttribute("role", "tab");
       button.setAttribute("aria-selected", String(id === this.active));
@@ -72,7 +74,7 @@ export class Tabs {
       button.onclick = () => this.visit(id);
       const close = document.createElement("button");
       close.className = "tabClose";
-      close.ariaLabel = "Закрыть: " + name;
+      close.ariaLabel = t("Закрыть: ") + name;
       close.innerHTML = icon("x");
       close.onclick = () => this.close(id);
       box.append(button, close);

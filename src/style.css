@@ -929,10 +929,12 @@ body {
 }
 #app {
   display: grid;
-  grid-template: "chrome chrome" auto "library editor" minmax(0, 1fr) / min(
+  grid-template:
+    "chrome chrome" auto "library editor" minmax(0, 1fr) / min(
       var(--side-width, 242px),
       45vw
-    ) minmax(0, 1fr);
+    )
+    minmax(0, 1fr);
 }
 #app.collapsed {
   grid-template-columns: 0 minmax(0, 1fr);
@@ -1075,4 +1077,49 @@ footer {
   .local {
     padding-block: 7px;
   }
+}
+
+.context-menu {
+  position: fixed;
+  z-index: 20;
+  width: max-content;
+  min-width: 185px;
+  max-width: calc(100vw - 8px);
+  max-height: calc(100vh - 8px);
+  overflow: auto;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: 0 6px 24px #0003;
+}
+.context-menu button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  text-align: left;
+  width: 100%;
+  min-height: 28px;
+  padding: 4px 10px;
+}
+.context-menu button:focus-visible {
+  outline-offset: -2px;
+}
+.context-menu [aria-haspopup]::after {
+  content: "›";
+}
+.context-menu [aria-checked="true"]::after {
+  content: "✓";
+}
+.context-sizes {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 2px;
+}
+.context-sizes button {
+  justify-content: center;
+  padding: 4px;
+  font-size: 12px;
 }

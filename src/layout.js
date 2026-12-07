@@ -1,3 +1,4 @@
+import { t, onLanguage } from "./i18n.js";
 const key = "folio.workspace";
 const prefs = {
   width: 242,
@@ -19,7 +20,7 @@ export function initLayout(updateCount) {
     $("app").classList.toggle("compact", prefs.compact);
     $("library").hidden = prefs.collapsed;
     $("app").classList.toggle("collapsed", prefs.collapsed);
-    const label = prefs.collapsed ? "Показать меню" : "Свернуть меню";
+    const label = prefs.collapsed ? t("Показать меню") : t("Свернуть меню");
     $("sideAction").textContent = label;
     $("focus").title = label;
     $("focus").setAttribute("aria-expanded", String(!prefs.collapsed));
@@ -66,14 +67,14 @@ export function initLayout(updateCount) {
       width(prefs.width + (e.key === "ArrowRight" ? 8 : -8));
     }
   };
-  apply();
+  onLanguage(apply);
 }
 const graphemes = new Intl.Segmenter("ru", { granularity: "grapheme" });
 export function stats(text) {
   const labels = [];
   if (prefs.words)
     labels.push(
-      "Слов · " +
+      t("Слов · ") +
         (text.match(/[\p{L}\p{N}]+(?:[-’'][\p{L}\p{N}]+)*/gu) || []).length,
     );
   if (prefs.characters) {
@@ -81,7 +82,7 @@ export function stats(text) {
     for (const item of graphemes.segment(text)) {
       if (prefs.spaces || !/^[\s]+$/u.test(item.segment)) count++;
     }
-    labels.push("Символов · " + count);
+    labels.push(t("Символов · ") + count);
   }
   return labels.join("   /   ");
 }

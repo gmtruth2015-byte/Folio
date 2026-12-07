@@ -1,3 +1,4 @@
+import { onLanguage, t } from "./i18n.js";
 const $ = (id) => document.getElementById(id);
 const mac = /mac/i.test(navigator.platform);
 const items = [
@@ -76,9 +77,9 @@ export function picker(title, entries) {
       };
       list.append(b);
     }
-    if (!visible.length) list.textContent = "Ничего не найдено";
+    if (!visible.length) list.textContent = t("Ничего не найдено");
   }
-  $("pickTitle").textContent = title;
+  $("pickTitle").textContent = t(title);
   field.value = "";
   field.oninput = () => {
     selected = 0;
@@ -109,7 +110,7 @@ export function commandKeys(actions) {
         items
           .filter(([i]) => i !== "palette")
           .map(([i, name]) => ({
-            name,
+            name: t(name),
             hint: label(keys[i]),
             run: () => run(i),
           })),
@@ -122,11 +123,11 @@ export function commandKeys(actions) {
     for (const [id, title] of items) {
       const line = document.createElement("div"),
         b = document.createElement("button");
-      line.textContent = title;
+      line.textContent = t(title);
       b.textContent =
         id === recording
-          ? "Нажмите сочетание…"
-          : label(keys[id]) || "Назначить";
+          ? t("Нажмите сочетание…")
+          : label(keys[id]) || t("Назначить");
       b.disabled = mac && ["settings", "close-tab"].includes(id);
       b.onclick = () => {
         recording = id;
@@ -137,15 +138,15 @@ export function commandKeys(actions) {
     }
     const hint = document.createElement("p");
     hint.textContent =
-      "Вкладки 1–8 · " +
+      t("Вкладки 1–8 · ") +
       label("Mod+Digit1") +
       "…" +
       label("Mod+Digit8") +
-      "; последняя · " +
+      t("; последняя · ") +
       label("Mod+Digit9");
     list.append(hint);
     const reset = document.createElement("button");
-    reset.textContent = "Восстановить сочетания";
+    reset.textContent = t("Восстановить сочетания");
     reset.onclick = () => {
       Object.assign(keys, defaults);
       recording = null;
@@ -193,7 +194,7 @@ export function commandKeys(actions) {
           ) ||
           /^Mod\+Digit[1-9]$/.test(combo)
         ) {
-          $("keyHint").textContent = "Это сочетание уже занято.";
+          $("keyHint").textContent = t("Это сочетание уже занято.");
           return;
         }
         keys[recording] = combo;
@@ -219,6 +220,10 @@ export function commandKeys(actions) {
     },
     true,
   );
-  draw();
+  onLanguage(() => {
+    draw();
+    if ($("keyHint").textContent)
+      $("keyHint").textContent = t("Это сочетание уже занято.");
+  });
   return run;
 }

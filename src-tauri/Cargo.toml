@@ -1,6 +1,6 @@
 [package]
 name = "folio"
-version = "0.2.1"
+version = "0.3.0"
 edition = "2021"
 description = "Local writing studio with editable tables"
 
@@ -17,6 +17,7 @@ rfd = "0.15"
 tempfile = "3"
 tauri-plugin-single-instance = "2"
 walkdir = "2"
+arboard = { version = "3", default-features = false }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 libc = "0.2"
