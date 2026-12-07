@@ -22,6 +22,12 @@ pub struct Item {
     relative: String,
 }
 #[derive(Serialize)]
+pub struct Listing {
+    pub notes: Vec<Item>,
+    pub folders: Vec<String>,
+}
+
+#[derive(Serialize)]
 pub struct Saved {
     pub title: String,
     pub conflict: bool,
@@ -82,6 +88,42 @@ fn create_unique(dir: &Path, title: &str, content: &str) -> Result<PathBuf> {
         }
     }
     unreachable!()
+}
+#[cfg(target_os = "macos")]
+fn move_exclusive(from: &Path, to: &Path) -> std::io::Result<()> {
+    use std::{ffi::CString, os::unix::ffi::OsStrExt};
+    let from = CString::new(from.as_os_str().as_bytes())?;
+    let to = CString::new(to.as_os_str().as_bytes())?;
+    // Both paths stay alive during this atomic, no-overwrite rename.
+    if unsafe { libc::renamex_np(from.as_ptr(), to.as_ptr(), libc::RENAME_EXCL) } == 0 {
+        Ok(())
+    } else {
+        Err(std::io::Error::last_os_error())
+    }
+}
+#[cfg(windows)]
+fn move_exclusive(from: &Path, to: &Path) -> std::io::Result<()> {
+    use std::os::windows::ffi::OsStrExt;
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn MoveFileW(from: *const u16, to: *const u16) -> i32;
+    }
+    let from: Vec<u16> = from.as_os_str().encode_wide().chain([0]).collect();
+    let to: Vec<u16> = to.as_os_str().encode_wide().chain([0]).collect();
+    if unsafe { MoveFileW(from.as_ptr(), to.as_ptr()) } != 0 {
+        Ok(())
+    } else {
+        Err(std::io::Error::last_os_error())
+    }
+}
+#[cfg(not(any(windows, target_os = "macos")))]
+fn move_exclusive(from: &Path, to: &Path) -> std::io::Result<()> {
+    fs::hard_link(from, to)?;
+    if let Err(err) = fs::remove_file(from) {
+        fs::remove_file(to)?;
+        return Err(err);
+    }
+    Ok(())
 }
 impl Vault {
     pub fn open(db: Connection, default: PathBuf) -> Result<Self> {
@@ -151,10 +193,14 @@ impl Vault {
         tx.commit().map_err(message)?;
         Ok(id)
     }
-    pub fn list(&self, query: &str) -> Result<Vec<Item>> {
+    pub fn list(&self, query: &str) -> Result<Listing> {
         let mut out = Vec::new();
+        let mut folders = Vec::new();
         if !self.root.exists() {
-            return Ok(out);
+            return Ok(Listing {
+                notes: out,
+                folders,
+            });
         }
         let needle = query.to_lowercase();
         let walker = WalkDir::new(&self.root)
@@ -163,6 +209,15 @@ impl Vault {
         for entry in walker {
             let entry = entry.map_err(message)?;
             let path = entry.path();
+            if entry.depth() > 0 && entry.file_type().is_dir() {
+                folders.push(
+                    path.strip_prefix(&self.root)
+                        .map_err(message)?
+                        .to_string_lossy()
+                        .into_owned(),
+                );
+                continue;
+            }
             if !entry.file_type().is_file()
                 || !path
                     .extension()
@@ -202,7 +257,10 @@ impl Vault {
             });
         }
         out.sort_by_cached_key(|e| e.relative.to_lowercase());
-        Ok(out)
+        Ok(Listing {
+            notes: out,
+            folders,
+        })
     }
     pub fn location(&self, id: i64) -> Result<PathBuf> {
         let rel: String = self
@@ -224,14 +282,72 @@ impl Vault {
         }
         Ok(path)
     }
-    pub fn create(&self, title: &str, content: &str) -> Result<i64> {
+    fn directory(&self, relative: &str) -> Result<PathBuf> {
+        let mut dir = self.root.clone();
+        for part in std::path::Path::new(relative).components() {
+            match part {
+                std::path::Component::Normal(name) if !name.to_string_lossy().starts_with('.') => {
+                    dir.push(name)
+                }
+                _ => return Err("Папка должна находиться внутри хранилища".into()),
+            }
+        }
+        let actual = dir.canonicalize().map_err(message)?;
+        if !actual.is_dir() || !actual.starts_with(self.root.canonicalize().map_err(message)?) {
+            return Err("Папка недоступна".into());
+        }
+        Ok(dir)
+    }
+    pub fn new_folder(&self, parent: &str, name: &str) -> Result<()> {
+        self.ensure_root()?;
+        if name.trim().is_empty() || safe_name(name) != name {
+            return Err("Введите имя папки без точек по краям и служебных символов".into());
+        }
+        fs::create_dir(self.directory(parent)?.join(name)).map_err(message)
+    }
+    pub fn move_note(&mut self, id: i64, folder: &str) -> Result<()> {
+        let src = self.location(id)?;
+        let dest = self
+            .directory(folder)?
+            .join(src.file_name().ok_or("Недоступный файл")?);
+        if src == dest {
+            return Ok(());
+        }
+        let relative = dest
+            .strip_prefix(&self.root)
+            .map_err(message)?
+            .to_string_lossy();
+        let root = self.root_key();
+        let tx = self.db.transaction().map_err(message)?;
+        tx.execute(
+            "DELETE FROM files WHERE root=? AND relative=? AND id<>?",
+            params![root, relative, id],
+        )
+        .map_err(message)?;
+        tx.execute(
+            "UPDATE files SET relative=? WHERE id=?",
+            params![relative, id],
+        )
+        .map_err(message)?;
+        move_exclusive(&src, &dest).map_err(message)?;
+        if let Err(e) = tx.commit() {
+            move_exclusive(&dest, &src).map_err(message)?;
+            return Err(message(e));
+        }
+        Ok(())
+    }
+    fn ensure_root(&self) -> Result<()> {
         if self.root == self.cloud && !self.root.is_dir() {
             if !self.root.parent().is_some_and(Path::is_dir) {
                 return Err("Включите iCloud Drive или подключите папку в настройках.".into());
             }
             fs::create_dir(&self.root).map_err(message)?;
         }
-        let path = create_unique(&self.root, title, content)?;
+        Ok(())
+    }
+    pub fn create(&self, title: &str, content: &str, folder: &str) -> Result<i64> {
+        self.ensure_root()?;
+        let path = create_unique(&self.directory(folder)?, title, content)?;
         self.register(&path, content)
     }
     pub fn read(&self, id: i64) -> Result<(String, String)> {
@@ -302,17 +418,35 @@ mod tests {
         fs::create_dir(&obsidian).unwrap();
         let store = temp.path().join("index.sqlite");
         let mut v = Vault::open(Connection::open(&store).unwrap(), cloud.clone()).unwrap();
-        let id = v.create("Облако", "**Важное**").unwrap();
+        let id = v.create("Облако", "**Важное**", "").unwrap();
         v.choose(&obsidian).unwrap();
         assert!(v.read(id).is_err());
-        assert!(v.list("").unwrap().is_empty());
-        v.create("Локальная заметка", "[[Ссылка]]").unwrap();
+        assert!(v.list("").unwrap().notes.is_empty());
+        v.create("Локальная заметка", "[[Ссылка]]", "").unwrap();
         drop(v);
         let mut v = Vault::open(Connection::open(store).unwrap(), cloud.clone()).unwrap();
-        assert_eq!(v.list("").unwrap()[0].title, "Локальная заметка");
+        assert_eq!(v.list("").unwrap().notes[0].title, "Локальная заметка");
         v.choose(&cloud).unwrap();
         assert_eq!(v.read(id).unwrap().1, "**Важное**");
         assert!(!cloud.join("Локальная заметка.md").exists());
+    }
+    #[test]
+    fn folders_and_moves_preserve_files_and_note_identity() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut v =
+            Vault::open(Connection::open_in_memory().unwrap(), dir.path().to_owned()).unwrap();
+        v.new_folder("", "Роман").unwrap();
+        v.new_folder("Роман", "Главы").unwrap();
+        assert_eq!(v.list("").unwrap().folders.len(), 2);
+        assert!(v.new_folder("..", "Снаружи").is_err());
+        let id = v.create("Вступление", "черновик", "Роман").unwrap();
+        v.move_note(id, "Роман/Главы").unwrap();
+        assert_eq!(v.read(id).unwrap().1, "черновик");
+        assert!(!dir.path().join("Роман/Вступление.md").exists());
+        let other = v.create("Вступление", "другая версия", "Роман").unwrap();
+        assert!(v.move_note(other, "Роман/Главы").is_err());
+        assert_eq!(v.read(other).unwrap().1, "другая версия");
+        assert_eq!(v.read(id).unwrap().1, "черновик");
     }
     #[test]
     fn vault_roundtrip() {
@@ -322,7 +456,7 @@ mod tests {
         fs::create_dir(dir.path().join("Главы")).unwrap();
         let path = dir.path().join("Главы/Лето.md");
         fs::write(&path, "# Глава").unwrap();
-        let id = v.list("ГЛАВА").unwrap()[0].id;
+        let id = v.list("ГЛАВА").unwrap().notes[0].id;
         assert_eq!(v.read(id).unwrap().1, "# Глава");
         fs::write(&path, "Изменено снаружи").unwrap();
         assert!(
@@ -331,8 +465,8 @@ mod tests {
                 .conflict
         );
         assert_eq!(fs::read_to_string(&path).unwrap(), "Изменено снаружи");
-        assert_eq!(v.list("").unwrap().len(), 2);
-        let new = v.create("Лето", "| A | B |").unwrap();
+        assert_eq!(v.list("").unwrap().notes.len(), 2);
+        let new = v.create("Лето", "| A | B |", "").unwrap();
         v.save(new, "Осень", "Новый текст", "| A | B |").unwrap();
         assert_eq!(
             fs::read_to_string(dir.path().join("Осень.md")).unwrap(),

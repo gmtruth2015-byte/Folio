@@ -1,3 +1,8 @@
+import extra4 from "lucide-static/icons/folder-input.svg?raw";
+import extra3 from "lucide-static/icons/x.svg?raw";
+import extra2 from "lucide-static/icons/minimize.svg?raw";
+import extra1 from "lucide-static/icons/folder-plus.svg?raw";
+import extra0 from "lucide-static/icons/folder.svg?raw";
 import icon0 from "lucide-static/icons/plus.svg?raw";
 import icon1 from "lucide-static/icons/search.svg?raw";
 import icon2 from "lucide-static/icons/library-big.svg?raw";
@@ -21,6 +26,11 @@ import icon19 from "lucide-static/icons/file-text.svg?raw";
 import icon20 from "lucide-static/icons/rows-3.svg?raw";
 import icon21 from "lucide-static/icons/columns-3.svg?raw";
 const icons = {
+  "folder-input": extra4,
+  x: extra3,
+  minimize: extra2,
+  "folder-plus": extra1,
+  folder: extra0,
   plus: icon0,
   search: icon1,
   "library-big": icon2,

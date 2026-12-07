@@ -19,10 +19,34 @@ test.beforeEach(async ({ page }) => {
             paths: [],
           };
         if (cmd === "entries")
-          return docs.filter((d) => (d.title + d.plain).includes(args.query));
+          return {
+            notes: docs.filter((d) => (d.title + d.plain).includes(args.query)),
+            folders: JSON.parse(localStorage.testFolders || "[]"),
+          };
+        if (cmd === "new_folder") {
+          const folders = JSON.parse(localStorage.testFolders || "[]");
+          folders.push([args.parent, args.name].filter(Boolean).join("/"));
+          localStorage.testFolders = JSON.stringify(folders);
+          return;
+        }
+        if (cmd === "move_note") {
+          const doc = docs.find((d) => d.id === args.id);
+          doc.folder = args.folder;
+          doc.relative = [args.folder, doc.title + ".md"]
+            .filter(Boolean)
+            .join("/");
+          localStorage.testDocs = JSON.stringify(docs);
+          return;
+        }
         if (cmd === "create_note") {
           const id = docs.length + 1;
-          docs.push({ ...args, id });
+          docs.push({
+            ...args,
+            id,
+            relative: [args.folder, (args.title || "Без названия") + ".md"]
+              .filter(Boolean)
+              .join("/"),
+          });
           localStorage.testDocs = JSON.stringify(docs);
           return id;
         }
@@ -128,5 +152,68 @@ test("style presets and independent typeface survive restart", async ({
   await expect(page.locator("html")).toHaveAttribute(
     "data-palette",
     "typewriter",
+  );
+});
+test("tabs keep edits, restore the session and reopen closed documents", async ({
+  page,
+}) => {
+  const mod = (await page.evaluate(() => /mac/i.test(navigator.platform)))
+    ? "Meta"
+    : "Control";
+  await page.keyboard.press(mod + "+t");
+  await expect(page.locator("#startPage")).toBeVisible();
+  await page.locator("#blankDoc").click();
+  await page.locator("#title").fill("Вторая глава");
+  await page.locator(".tiptap").click();
+  await page.keyboard.insertText("Кот и ёж");
+  await expect(page.locator("#words")).toContainText("Символов · 8");
+  await page.keyboard.press(mod + "+1");
+  await expect(page.locator("#title")).toHaveValue("Дом у воды");
+  await page.reload();
+  await expect(page.getByRole("tab")).toHaveCount(2);
+  await page.keyboard.press("Control+Tab");
+  await expect(page.locator(".tiptap")).toHaveText("Кот и ёж");
+  await page.getByRole("button", { name: "Закрыть: Вторая глава" }).click();
+  await expect(page.getByRole("tab")).toHaveCount(1);
+  await page.keyboard.press(mod + "+Shift+t");
+  await expect(page.locator("#title")).toHaveValue("Вторая глава");
+  await page.keyboard.press(mod + "+Comma");
+  await page.getByRole("button", { name: "Редактор", exact: true }).click();
+  await page.locator("#countSpaces").uncheck();
+  await page.locator("#showWords").uncheck();
+  await page.locator("#closeSettings").click();
+  await expect(page.locator("#words")).toHaveText("Символов · 6");
+});
+test("folder tree, sized panels and command palette", async ({ page }) => {
+  await page.locator("#newFolder").click();
+  await page.locator("#folderName").fill("Роман");
+  await page.getByRole("button", { name: "Создать", exact: true }).click();
+  await page.locator("#new").click();
+  await expect
+    .poll(() =>
+      page.evaluate(() => JSON.parse(localStorage.testDocs).at(-1).folder),
+    )
+    .toBe("Роман");
+  await page.locator("#compact").click();
+  await page.locator("#divider").focus();
+  await page.keyboard.press("ArrowLeft");
+  await page.reload();
+  await expect(page.locator("#compact")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.locator("#divider")).toHaveAttribute(
+    "aria-valuenow",
+    "234",
+  );
+  const mod = (await page.evaluate(() => /mac/i.test(navigator.platform)))
+    ? "Meta"
+    : "Control";
+  await page.keyboard.press(mod + "+p");
+  await page.locator("#pickQuery").fill("Компактные");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#compact")).toHaveAttribute(
+    "aria-pressed",
+    "false",
   );
 });

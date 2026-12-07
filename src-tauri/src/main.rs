@@ -45,7 +45,7 @@ fn cloud_status(state: State<Library>, id: i64) -> Result<i32> {
     }
 }
 #[tauri::command]
-fn entries(state: State<Library>, query: String) -> Result<Vec<vault::Item>> {
+fn entries(state: State<Library>, query: String) -> Result<vault::Listing> {
     state.db()?.list(&query)
 }
 #[tauri::command]
@@ -95,8 +95,15 @@ async fn choose_vault(state: State<'_, Library>) -> Result<Option<String>> {
     Ok(Some(v.root.display().to_string()))
 }
 #[tauri::command]
-fn create_note(state: State<Library>, title: String, content: String) -> Result<i64> {
-    state.db()?.create(&title, &content)
+fn create_note(
+    state: State<Library>,
+    title: String,
+    content: String,
+    folder: Option<String>,
+) -> Result<i64> {
+    state
+        .db()?
+        .create(&title, &content, folder.as_deref().unwrap_or(""))
 }
 #[tauri::command]
 fn read_note(state: State<Library>, id: i64) -> Result<(String, String)> {
@@ -187,6 +194,53 @@ async fn export_html(title: String, html: String) -> Result<bool> {
     tmp.persist(path).map_err(message)?;
     Ok(true)
 }
+#[tauri::command]
+fn new_folder(state: State<Library>, parent: String, name: String) -> Result<()> {
+    state.db()?.new_folder(&parent, &name)
+}
+#[tauri::command]
+fn move_note(state: State<Library>, id: i64, folder: String) -> Result<()> {
+    state.db()?.move_note(id, &folder)
+}
+
+#[cfg(target_os = "macos")]
+fn install_menu(app: &tauri::App) -> tauri::Result<()> {
+    use tauri::{
+        menu::{Menu, MenuItem, PredefinedMenuItem},
+        Emitter,
+    };
+    let handle = app.handle();
+    let menu = Menu::default(handle)?;
+    let items = menu.items()?;
+    let app_menu = items[0].as_submenu_unchecked();
+    app_menu.insert(
+        &MenuItem::with_id(handle, "folio-settings", "Настройки…", true, Some("Cmd+,"))?,
+        2,
+    )?;
+    app_menu.insert(&PredefinedMenuItem::separator(handle)?, 3)?;
+    let file = items[1].as_submenu_unchecked();
+    file.insert(
+        &MenuItem::with_id(
+            handle,
+            "folio-close-tab",
+            "Закрыть вкладку",
+            true,
+            Some("Cmd+W"),
+        )?,
+        0,
+    )?;
+    file.remove_at(1)?;
+    app.set_menu(menu)?;
+    app.on_menu_event(|app, event| {
+        if let Some(command) = event.id().as_ref().strip_prefix("folio-") {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.set_focus();
+                let _ = window.emit("folio-command", command);
+            }
+        }
+    });
+    Ok(())
+}
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
@@ -195,6 +249,8 @@ fn main() {
             }
         }))
         .setup(|app| {
+            #[cfg(target_os = "macos")]
+            install_menu(app)?;
             let path = app.path().app_data_dir()?;
             fs::create_dir_all(&path)?;
             let db = Connection::open(path.join("folio.sqlite3"))?;
@@ -216,6 +272,8 @@ fn main() {
             choose_vault,
             entries,
             create_note,
+            new_folder,
+            move_note,
             read_note,
             save_note,
             favorite,

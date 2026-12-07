@@ -1,4 +1,9 @@
 import "./style.css";
+import { initLayout, stats } from "./layout.js";
+import { FileTree, parentOf, normalize } from "./tree.js";
+import { commandKeys, picker } from "./commands.js";
+import { Tabs } from "./tabs.js";
+import { listen } from "@tauri-apps/api/event";
 import { settings } from "./settings.js";
 import { splitProperties } from "./markdown.js";
 import { invoke } from "@tauri-apps/api/core";
@@ -18,7 +23,8 @@ let current = null,
   listEpoch = 0,
   switchEpoch = 0,
   timer;
-let rows = [],
+let folders = [],
+  rows = [],
   pending = new Map(),
   saving = Promise.resolve();
 const draftKey = (id) => "folio.draft." + id;
@@ -105,9 +111,7 @@ async function updateCloud() {
 }
 function countWords() {
   const plain = sourceMode ? liveText : editor.getText();
-  $("#words").textContent =
-    "Слов · " +
-    (plain.match(/[\p{L}\p{N}]+(?:[-’'][\p{L}\p{N}]+)*/gu) || []).length;
+  $("#words").textContent = stats(plain);
   return plain;
 }
 function stage() {
@@ -141,6 +145,8 @@ function flush() {
     .then(async () => {
       for (const [id, doc] of [...pending]) {
         const saved = await invoke("save_note", doc);
+        tabs.names.set(id, saved.title);
+        tabs.draw();
         if (id === current) {
           baseText = doc.content;
           if ($("#title").value === doc.title) {
@@ -174,39 +180,144 @@ function flush() {
     });
   return saving;
 }
+const tabs = new Tabs(action(visit), action(closeTab));
+const tree = new FileTree({
+  open: action(openDoc),
+  move: action(moveNote),
+  organize: (row) => showMove(row),
+});
+initLayout(countWords);
 function drawList() {
   const visible = rows.filter((r) => !filterFavorites || r.favorite);
-  $("#notes").replaceChildren();
   $("#count").textContent = visible.length;
-  for (const row of visible) {
-    const btn = document.createElement("button");
-    btn.className = "note";
-    btn.classList.toggle("selected", row.id === current);
-    btn.innerHTML = icon("file-text");
-    const name = document.createElement("span");
-    name.textContent =
-      row.relative?.replace(/\.md$/i, "") || row.title || "Без названия";
-    btn.title = row.relative || row.title;
-    btn.append(name);
-    btn.onclick = action(() => openDoc(row.id));
-    $("#notes").append(btn);
-  }
-  if (!visible.length) {
-    const p = document.createElement("p");
-    p.className = "empty";
-    p.textContent = $("#query").value
-      ? "Ничего не найдено"
-      : "Здесь пока нет документов";
-    $("#notes").append(p);
-  }
+  tree.render(
+    $("#notes"),
+    folders,
+    visible,
+    current,
+    filterFavorites || !!$("#query").value,
+  );
 }
 async function refresh() {
   const epoch = ++listEpoch;
-  const found = await invoke("entries", { query: $("#query").value });
+  const result = await invoke("entries", { query: $("#query").value });
   if (epoch !== listEpoch) return;
-  rows = found;
+  rows = result.notes;
+  folders = result.folders.map(normalize);
+  if (!folders.includes(tree.selected)) tree.selected = "";
+  for (const row of rows) tabs.names.set(row.id, row.title);
   drawList();
 }
+function folderOptions(select, selected) {
+  select.replaceChildren(new Option("Корень хранилища", ""));
+  for (const path of [...folders].sort((a, b) => a.localeCompare(b, "ru")))
+    select.add(new Option(path, path));
+  select.value = selected;
+}
+function folderDialog() {
+  const d = $("#folderForm");
+  folderOptions($("#parentFolder"), tree.selected);
+  $("#folderName").value = "";
+  d.querySelector("p").textContent = "";
+  d.showModal();
+  $("#folderName").focus();
+}
+function showMove(row) {
+  const d = $("#moveForm");
+  d.dataset.id = row.id;
+  folderOptions($("#moveFolder"), parentOf(row.relative));
+  d.querySelector("p").textContent = "";
+  d.showModal();
+}
+async function moveNote(id, path) {
+  await flush();
+  await invoke("move_note", { id, folder: path });
+  tree.select(path);
+  await refresh();
+}
+for (const [id, fn] of [
+  [
+    "folderForm",
+    async () => {
+      const name = $("#folderName").value.trim(),
+        parent = $("#parentFolder").value;
+      await invoke("new_folder", { parent, name });
+      tree.select([parent, name].filter(Boolean).join("/"));
+      $("#query").value = "";
+      selectFilter(false);
+      await refresh();
+    },
+  ],
+  [
+    "moveForm",
+    () => moveNote(Number($("#moveForm").dataset.id), $("#moveFolder").value),
+  ],
+]) {
+  const d = document.getElementById(id);
+  d.querySelector("form").onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      await fn();
+      d.close();
+    } catch (err) {
+      d.querySelector("p").textContent = String(err);
+    }
+  };
+}
+$("#newFolder").onclick = folderDialog;
+for (const b of document.querySelectorAll("[data-dismiss]"))
+  b.onclick = () => b.closest("dialog").close();
+function stash() {
+  if (current)
+    tabs.views.set(current, {
+      text: liveText,
+      state: editor.state,
+      source: sourceMode,
+      scroll: $("#scroll").scrollTop,
+      caret: $("#source").selectionStart,
+    });
+}
+async function visit(id) {
+  if (id > 0) return openDoc(id);
+  ++switchEpoch;
+  await flush();
+  stash();
+  empty();
+  if (id < 0) tabs.select(id);
+  drawList();
+}
+async function closeTab(id = tabs.active) {
+  if (id === undefined) return;
+  await flush();
+  const active = tabs.active === id;
+  tabs.remove(id);
+  if (active) {
+    current = null;
+    await visit(tabs.active);
+  }
+}
+async function blankTab() {
+  ++switchEpoch;
+  await flush();
+  stash();
+  empty();
+  tabs.blank();
+  drawList();
+  $("#pickDoc").focus();
+}
+async function quickOpen() {
+  const { notes } = await invoke("entries", { query: "" });
+  picker(
+    "Открыть документ",
+    notes.map((r) => ({
+      name: r.relative || r.title,
+      run: action(() => openDoc(r.id)),
+    })),
+  );
+}
+$("#addTab").onclick = action(blankTab);
+$("#pickDoc").onclick = action(quickOpen);
+$("#blankDoc").onclick = action(() => newDoc());
 function loadContent(content) {
   editor.commands.setContent(content, {
     emitUpdate: false,
@@ -228,9 +339,22 @@ async function openDoc(id) {
   await flush();
   const [title, content] = await invoke("read_note", { id });
   if (turn !== switchEpoch) return;
+  stash();
   const latest = pending.get(id);
   baseText = content;
-  renderMarkdown(latest?.content ?? content);
+  const remembered = tabs.views.get(id);
+  const raw = latest?.content ?? content;
+  renderMarkdown(raw, remembered?.source);
+  if (remembered?.text === raw && !remembered.source)
+    editor.view.updateState(remembered.state);
+  if (remembered?.source)
+    $("#source").setSelectionRange(remembered.caret, remembered.caret);
+  for (const id of ["star", "history", "sourceToggle", "export"])
+    document.getElementById(id).disabled = false;
+  $("article").hidden = false;
+  $("#startPage").hidden = true;
+  $("#toolbar").hidden = sourceMode;
+  tabs.select(id, latest?.title ?? title);
   editor.setEditable(true, false);
   $("#title").disabled = false;
   $("#source").disabled = false;
@@ -239,13 +363,15 @@ async function openDoc(id) {
   $("#title").value = latest?.title ?? title;
   $("#crumb").textContent = $("#title").value || "Без названия";
   localStorage.setItem("folio.current", id);
-  $("#scroll").scrollTop = 0;
+  $("#scroll").scrollTop = remembered?.scroll || 0;
   countWords();
   await refresh();
   if (turn !== switchEpoch) return;
   const row =
     rows.find((r) => r.id === id) ??
-    (await invoke("entries", { query: "" })).find((r) => r.id === id);
+    (await invoke("entries", { query: "" })).notes.find((r) => r.id === id);
+  tree.select(parentOf(row?.relative));
+  drawList();
   $("#star").classList.toggle("on", !!row?.favorite);
   $("#star").setAttribute("aria-pressed", String(!!row?.favorite));
 }
@@ -264,6 +390,7 @@ async function newDoc(title = "", content = blank, plain = "") {
         ? content
         : editor.markdown.serialize(content),
     plain,
+    folder: tree.selected,
   });
   $("#query").value = "";
   selectFilter(false);
@@ -364,27 +491,60 @@ $("#history").onclick = action(async () => {
   $("#dialog").showModal();
 });
 $("#closeDialog").onclick = () => $("#dialog").close();
-document.addEventListener("keydown", (e) => {
-  if (!(e.metaKey || e.ctrlKey)) return;
-  const handlers = {
-    KeyS: () => flush(),
-    KeyN: () => newDoc(),
-    KeyK: () => {
-      $("#app").classList.remove("focused");
-      $("#query").focus();
-    },
-  };
-  if (!e.altKey && !e.shiftKey && handlers[e.code]) {
-    e.preventDefault();
-    action(handlers[e.code])();
-  }
+const neighbor = (step) => {
+  if (tabs.ids.length)
+    return visit(
+      tabs.ids[
+        (tabs.ids.indexOf(tabs.active) + step + tabs.ids.length) %
+          tabs.ids.length
+      ],
+    );
+};
+const runCommand = commandKeys({
+  new: action(() => newDoc()),
+  tab: action(blankTab),
+  open: action(quickOpen),
+  "close-tab": action(() => closeTab()),
+  reopen: action(async () => {
+    const id = tabs.closed.pop();
+    if (id) await openDoc(id);
+  }),
+  next: action(() => neighbor(1)),
+  previous: action(() => neighbor(-1)),
+  number: action((n) => {
+    const id = n === 9 ? tabs.ids.at(-1) : tabs.ids[n - 1];
+    if (id) return visit(id);
+  }),
+  save: action(flush),
+  search: () => {
+    $("#app").classList.remove("focused");
+    $("#query").focus();
+  },
+  folder: folderDialog,
+  compact: () => $("#compact").click(),
+  settings: () => {
+    if (!$("#settings").open) $("#settingsBtn").click();
+  },
 });
+listen("folio-command", ({ payload }) => {
+  const modal = document.querySelector("dialog[open]");
+  if (payload === "close-tab" && modal) {
+    modal.close();
+    return;
+  }
+  if (!modal || payload === "settings") runCommand(payload);
+}).catch(report);
 function empty() {
   current = null;
   $("#cloudState").textContent = "";
   baseText = liveText = "";
   loadContent(blank);
   mode(false);
+  for (const id of ["star", "history", "sourceToggle", "export"])
+    document.getElementById(id).disabled = true;
+  $("article").hidden = true;
+  $("#toolbar").hidden = true;
+  $("#startPage").hidden = false;
   editor.setEditable(false, false);
   $("#title").value = "";
   $("#title").disabled = true;
@@ -393,6 +553,7 @@ function empty() {
 }
 async function describeVault() {
   vault = await invoke("vault_path");
+  tree.use(vault.root);
   const select = $("#vaultSelect");
   select.replaceChildren();
   for (const path of new Set([vault.cloud, ...vault.paths, vault.root])) {
@@ -412,9 +573,13 @@ async function activate(seed = false) {
   $("#query").value = "";
   selectFilter(false);
   await refresh();
-  if (rows.length) {
+  const restored = tabs.restore(vault.root, rows);
+  if (restored && (!tabs.active || tabs.active < 0)) empty();
+  else if (rows.length) {
     const last = Number(localStorage.getItem("folio.current"));
-    await openDoc(rows.find((r) => r.id === last)?.id ?? rows[0].id);
+    await openDoc(
+      tabs.active ?? rows.find((r) => r.id === last)?.id ?? rows[0].id,
+    );
   } else if (
     seed &&
     vault.available &&
@@ -463,13 +628,11 @@ async function syncDisk() {
       id = current;
     await refresh();
     if (turn !== switchEpoch || pending.size) return;
-    if (!id) {
-      if (rows.length) await openDoc(rows[0].id);
-      return;
-    }
+    if (!id) return;
     if (!$("#query").value && !rows.some((r) => r.id === id)) {
-      if (rows.length) await openDoc(rows[0].id);
-      else empty();
+      tabs.remove(id);
+      current = null;
+      await visit(tabs.active);
       return;
     }
     const [title, text] = await invoke("read_note", { id });
