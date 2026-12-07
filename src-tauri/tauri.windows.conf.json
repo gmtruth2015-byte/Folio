@@ -1,0 +1,7 @@
+{
+  "bundle": {
+    "resources": {
+      "../public/licenses/": "Licenses/"
+    }
+  }
+}
