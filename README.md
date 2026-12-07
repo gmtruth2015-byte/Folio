@@ -1,120 +1,37 @@
-# Folio
+# <img src="src-tauri/icons/128x128.png" width="38" alt=""> Folio — Markdown editor for writers and translators
 
-Редактор рукописей в Markdown для macOS и Windows с визуальными таблицами и интерфейсом на русском и английском языках. Первая версия включает библиотеку документов, поиск по тексту и названиям, избранное, форматирование, историю правок, импорт Markdown, HTML и TXT и экспорт в HTML.
+**English** · [Русский](README.ru.md)
 
-## Скачать Folio
+Write a manuscript and edit its translation side by side. Folio keeps matching paragraphs lined up as you type and saves your work as Markdown files in a folder you choose.
 
-[Последний выпуск для macOS и Windows](https://github.com/gmtruth2015-byte/Folio/releases/latest)
+**Download Folio 0.7.0** · [macOS 14+ · Apple Silicon and Intel](https://github.com/gmtruth2015-byte/Folio/releases/download/v0.7.0/Folio-0.7.0-macOS.dmg) · [Windows x64](https://github.com/gmtruth2015-byte/Folio/releases/download/v0.7.0/Folio-0.7.0-Windows-x64-setup.exe) · [Latest release](https://github.com/gmtruth2015-byte/Folio/releases/latest)
 
-- **macOS 14 и новее, Apple Silicon и Intel.** Откройте файл `.dmg` и перетащите Folio в «Программы».
-- **Windows x64.** Запустите файл `Windows-x64-setup.exe` из раздела **Assets** и следуйте инструкциям установщика. Если iCloud Drive не настроен, на приветственном экране выберите локальную папку для рукописей.
+![The Last Ferry open in Folio’s light theme, with chapter folders on the left and a translation in the next tab.](docs/images/writing-en.webp)
 
-## Первый запуск
+## Edit a translation in two columns
 
-На приветственном экране выберите язык, палитру, тему и шрифт. Образец слева показывает результат. Пункт «Хранилище» указывает папку для документов. По умолчанию это iCloud Drive / Folio. Кнопка «Выбрать папку…» подключает другую папку, в том числе библиотеку Obsidian.
+1. Choose **Table** and create two columns. Put the original in the left cell and the translation in the right cell of the same row. Press **Enter** between paragraphs within each cell.
+2. Click **Align paragraphs**. The second paragraph on each side starts at the same height, even when the first paragraph runs longer in one language. The alignment adjusts when you edit the text or resize a column.
+3. Choose the **paragraph spacing** beside the alignment button. Folio saves both settings with the table. If you skip a paragraph in a draft translation, leave an empty paragraph in its place.
 
-Нажмите «Открыть редактор». При обновлении Folio подставляет текущие настройки и выбранное хранилище. Чтобы вернуться к приветственному экрану, откройте «Настройки → Оформление → Открыть приветственный экран».
+![The same passage in English and Russian in Folio’s dark theme. The second paragraphs align across the table with 16 px spacing selected.](docs/images/parallel-en.webp)
 
-## Поиск
+To change a recurring term in just the translation, right-click a cell in that column and choose **Table → Replace in this column…**. You can also paste a range from a spreadsheet, drag column borders, merge cells and pin the header of a long table.
 
-⌘F (Ctrl+F в Windows) или лупа справа от вкладок открывает поиск в тексте текущего документа, включая ячейки таблиц. В исходном режиме поиск охватывает сам Markdown. Выделенная фраза подставляется в поле. Enter и Shift+Enter переходят к следующему и предыдущему совпадению, кнопка Aa учитывает регистр. Escape из поля поиска возвращает курсор к найденному тексту. Поиск по всей библиотеке открывается через ⌘K (Ctrl+K в Windows).
+## Open a folder or an Obsidian vault
 
-Для замены откройте «Замена» в строке поиска или нажмите ⌘⌥F (Ctrl+H в Windows). Выберите весь документ или заранее выделенный фрагмент. В визуальной таблице щёлкните нужную ячейку правой кнопкой и выберите «Таблица → Заменить в этом столбце…». Счётчик покажет совпадения только в этом столбце. Общие для нескольких столбцов ячейки пропускаются. «Заменить все» отменяется одним ⌘Z, когда фокус в тексте.
+On Mac, open the disk image and drag **Folio** to **Applications**. On Windows, run the installer. On the welcome screen, pick a language, theme and font, then choose where to keep your manuscripts.
 
-Кнопка «Оглавление» рядом с лупой показывает заголовки по порядку и позволяет перейти к разделу в визуальном редакторе и исходном Markdown.
+- **iCloud Drive.** Folio uses the **Folio** folder in iCloud Drive by default. For cloud sync on Windows, set up iCloud Drive for Windows. For local storage on either platform, select **Choose folder…**.
+- **Existing Markdown files.** Choose the folder that contains your documents. Folio shows its subfolders and saves edits back to the same `.md` files.
+- **Obsidian vaults.** Open **Settings → Vaults → Add Obsidian folder…** to keep a vault alongside your other folders. Notes containing wikilinks or tasks open in Markdown source mode. Simple tables use Markdown pipes. Tables with multiple paragraphs, merged cells or alignment settings use HTML inside the Markdown file.
 
-## Работа с таблицей
+## Write and revise a manuscript
 
-Кнопка «Таблица» открывает сетку размеров. Например, выбор 2 × 4 создаёт два столбца и четыре строки. В ячейке можно писать несколько абзацев, применять форматирование и вставлять диапазоны из электронных таблиц. Tab переходит в следующую ячейку, Shift+Tab возвращает в предыдущую. Tab в последней ячейке добавляет строку. Границу между столбцами можно перетащить мышью.
-
-Правый щелчок по тексту открывает форматирование абзацев и выделенных слов. В ячейке выберите «Таблица», чтобы добавить, переместить или удалить строку или столбец. Меню открывается также по Shift+F10.
-
-При редактировании ячейки кнопка «Ячейки» открывает операции над строками и столбцами. Чтобы объединить соседние ячейки, выделите их мышью и выберите «Объединить ячейки». Удаление строк, столбцов и таблиц можно отменить через ⌘Z на Mac или Ctrl+Z в Windows.
-
-Для параллельного текста поместите оригинал и перевод в соседние ячейки одной строки. Разделяйте абзацы клавишей Enter. Нажмите «Выровнять абзацы» на панели, чтобы начала первых, вторых и следующих абзацев совпадали по высоте. Folio поддерживает выравнивание при вводе и изменении ширины столбцов. Если абзацу в середине текста пока нет пары, оставьте на его месте пустой абзац. Ячейки, объединённые по вертикали, пропускаются.
-
-Рядом с кнопкой можно выбрать интервал между абзацами для текущей таблицы. Обе настройки также доступны по правому щелчку в ячейке в меню «Таблица» и сохраняются в самом файле Markdown.
-
-Строка заголовков длинной таблицы остаётся у верхнего края при прокрутке. Переключатель находится в «Настройки → Редактор → Закреплять шапки таблиц».
-
-## Корзина
-
-Щёлкните документ в библиотеке правой кнопкой и выберите «В корзину». В боковой панели откройте «Корзина» и нажмите «Восстановить» рядом с нужным путём. Folio возвращает файл в исходную папку, при необходимости создаёт её заново и добавляет номер к имени, если оно уже занято. Каждое хранилище содержит собственную скрытую папку `.folio-trash` с Markdown-файлами.
-
-## Документы
-
-⌘N создаёт документ, ⌘K переводит фокус в поиск, ⌘S немедленно сохраняет изменения. В Windows используйте Ctrl. Кнопка в левом верхнем углу редактора скрывает библиотеку. Часы справа открывают историю документа. Прежняя версия открывается отдельной копией.
-
-По умолчанию Folio создаёт отдельные файлы `.md` в **iCloud Drive / Folio**. Название документа используется как имя файла. Изменения записываются через 350 мс после ввода, синхронизацией между устройствами управляет iCloud Drive. В нижней строке на Mac отображается системный статус отправки текущего файла. Для открытия недоступных локально файлов загрузите их в Finder. На Windows для облачного хранилища нужен iCloud Drive для Windows. Папку в другом расположении можно выбрать вручную.
-
-В разделе «Настройки → Хранилища» кнопка «Подключить папку Obsidian…» добавляет существующую библиотеку. Подключённые папки и iCloud Drive остаются доступны в переключателе хранилищ. Folio показывает Markdown из вложенных папок, пропускает скрытые каталоги и сохраняет изменения прямо в выбранный файл. В боковой панели показано дерево папок. Выберите папку, чтобы создать внутри неё документ или подпапку. Чтобы переместить документ, перетащите его на папку или нажмите кнопку перемещения у названия. Совпадающее имя блокирует перенос и сохраняет оба файла. Список обновляется при возврате в окно, каждые восемь секунд и по кнопке «Обновить список». Если на момент сохранения на диске другая версия, Folio записывает локальные правки в соседний файл.
-
-Кнопка «Markdown» переключает между визуальным редактированием и исходным текстом. Ввод в исходном режиме сохраняет разметку буквально. Для записей со ссылками `[[...]]`, задачами и рядом других расширений Obsidian Folio открывает исходный текст. YAML-свойства в начале документа сохраняются. Простые таблицы записываются через вертикальные черты. Для объединённых ячеек, ручной ширины или нескольких абзацев используется HTML-таблица внутри Markdown.
-
-Язык меняется в «Настройки → Оформление → Язык интерфейса» и сохраняется после перезапуска. В macOS настройки также открываются из меню Folio сочетанием ⌘,.
-
-В разделе «Настройки → Оформление» доступны четыре стиля рабочего места: «Машинопись», «Синие чернила», «Графит» и «Шалфей». Каждый поддерживает светлую, тёмную и системную тему. Шрифт можно брать из стиля или выбрать независимо: PT Mono, IBM Plex Mono, PT Serif, Spectral либо Inter. Размер, ширина страницы и межстрочный интервал регулируются отдельно. Все шрифты с кириллицей включены в приложение. Избранное, перечень хранилищ и история редакций хранятся на устройстве. До 50 предыдущих редакций сохраняются с интервалом не менее минуты. Файлы Markdown содержат сами рукописи. Для резервной копии скопируйте папку хранилища, а для истории на Mac дополнительно сохраните `~/Library/Application Support/studio.folio.writer/` при закрытом приложении.
-
-## Разработка
-
-Нужны Node.js 24, npm, стабильный Rust и системные инструменты Tauri 2. На macOS установите Xcode Command Line Tools. Для Windows понадобятся MSVC Build Tools с компонентами C++ и WebView2.
-
-```sh
-npm ci
-npm run tauri dev
-```
-
-Сборка приложения для текущей архитектуры Mac:
-
-```sh
-npm run tauri build -- --bundles app
-```
-
-Сборка установщика в Windows:
-
-```sh
-npm run tauri build -- --bundles nsis
-```
-
-По умолчанию результат находится в `src-tauri/target/release/bundle/`. Если задана переменная CARGO_TARGET_DIR, каталог release/bundle будет внутри неё.
-
-## Проверки
-
-```sh
-npm run build
-cargo test --locked --manifest-path src-tauri/Cargo.toml
-npx playwright install chromium
-npm run test:ui
-```
-
-Rust-тесты проверяют файловое хранение, разделение хранилищ, внешние изменения, поиск по кириллице и историю версий. Тесты Playwright используют настоящий редактор и тестовый адаптер хранения. Workflow для GitHub Actions проверяет проект и собирает приложение на macOS и Windows.
-
-## Устройство проекта
-
-- `src-tauri/src/vault.rs` — работа с папками, Markdown-файлами и внешними изменениями.
-- `src-tauri/src/store.rs` — локальный индекс и история редакций на Rust.
-- `src-tauri/src/main.rs` — нативное окно Tauri, команды для интерфейса и файловый экспорт.
-- `src/editor.js` — визуальное редактирование на Tiptap / ProseMirror, таблицы и клавиатурное управление.
-- `src/main.js` — библиотека, черновики, импорт и состояние интерфейса.
-- `tests/editor.spec.js` — сценарии работы с таблицами.
-
-
-## Панели, вкладки и клавиатура
-
-Перетащите правую границу библиотеки или выделите её клавишей Tab и используйте стрелки. Двойной щелчок возвращает обычную ширину. Кнопка со стрелками в верхней панели включает компактный режим. Те же параметры доступны в настройках редактора.
-
-Каждый открытый текст получает вкладку. Переход на другую сохраняет правки и запоминает позицию в тексте. Список вкладок восстанавливается отдельно для каждого хранилища. Закрытие вкладки оставляет файл в папке.
-
-На Mac настройки открываются через меню Folio → Настройки… или ⌘,. Основные сочетания:
-
-| Действие | macOS | Windows |
-| --- | --- | --- |
-| Новая вкладка / новый документ | ⌘T / ⌘N | Ctrl+T / Ctrl+N |
-| Быстрый переход / палитра команд | ⌘O / ⌘P | Ctrl+O / Ctrl+P |
-| Закрыть / вернуть вкладку | ⌘W / ⌘⇧T | Ctrl+W / Ctrl+Shift+T |
-| Следующая / предыдущая вкладка | Ctrl+Tab / Ctrl+Shift+Tab | Ctrl+Tab / Ctrl+Shift+Tab |
-| Вкладки 1–8 / последняя | ⌘1…⌘8 / ⌘9 | Ctrl+1…Ctrl+8 / Ctrl+9 |
-
-В разделе «Редактор» можно переназначить сочетания, включить счётчики слов и символов и выбрать учёт пробелов. Символы считаются по видимым знакам Unicode. В визуальном режиме счётчик использует текст документа, в режиме Markdown — исходный текст вместе с разметкой.
-
-В верхней строке слева кнопка «Свернуть меню» скрывает библиотеку. Там же появляется «Показать меню», чтобы вернуть её. Folio запоминает выбор после перезапуска. Кнопка «Настройки» справа вверху доступна и на пустой вкладке.
+| When you want to… | In Folio |
+| --- | --- |
+| Move between chapters | Open documents in tabs or select a heading in the outline. Folio remembers the tabs for each vault. |
+| Find a passage | Press **⌘F** on Mac or **Ctrl+F** on Windows. Search and replace in the document, a selection or one table column. |
+| Set up a writing space | Choose a typewriter, serif or sans-serif font, adjust the page width and line spacing, or hide the sidebar. Turn on word and character counts and choose whether spaces count as characters. |
+| Recover a draft | Open the document history to read an earlier revision as a copy. To recover a deleted file, open **Trash** and choose **Restore**. |
+| Share a finished text | Export the document as HTML or share the Markdown file from its folder. |
