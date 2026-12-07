@@ -81,22 +81,29 @@
         <footer>
           <span class="dot"></span
           ><span id="status" role="status">Открытие…</span
-          ><span class="push"></span><span id="cloudState" role="status"></span><span id="words"></span>
+          ><span class="push"></span><span id="cloudState" role="status"></span
+          ><span id="words"></span>
         </footer>
       </main>
     </div>
     <div id="menu" hidden></div>
     <dialog id="settings">
       <h2>Настройки</h2>
-      <section>
+      <div class="setting-tabs">
+        <button data-pane="appearance" aria-pressed="true">Оформление</button
+        ><button data-pane="vaultPane" aria-pressed="false">Хранилища</button>
+      </div>
+      <section id="vaultPane" hidden>
         <h3>Хранилище</h3>
         <select id="vaultSelect" aria-label="Активное хранилище"></select>
         <div id="vaultPath"></div>
         <button id="chooseVault">Подключить папку Obsidian…</button
         ><button id="rescan">Обновить список</button>
       </section>
-      <section>
-        <h3>Оформление</h3>
+      <section id="appearance">
+        <h3>Стиль рабочего места</h3>
+        <div id="palettes" role="group" aria-label="Палитра"></div>
+        <div class="preview"><p id="previewLine"></p></div>
         <label
           >Тема<select id="theme">
             <option value="system">Как в системе</option>
@@ -106,8 +113,12 @@
         >
         <label
           >Шрифт текста<select id="family">
-            <option value="serif">С засечками</option>
-            <option value="sans">Без засечек</option>
+            <option value="auto">По стилю оформления</option>
+            <option value="mono">PT Mono · машинопись</option>
+            <option value="plex">IBM Plex Mono</option>
+            <option value="serif">PT Serif</option>
+            <option value="literary">Spectral</option>
+            <option value="sans">Inter</option>
           </select></label
         >
         <label
@@ -118,6 +129,11 @@
           >Ширина страницы <output id="widthValue"></output
           ><input id="width" type="range" min="650" max="1300" step="10"
         /></label>
+        <label
+          >Межстрочный интервал <output id="leadingValue"></output
+          ><input id="leading" type="range" min="1.25" max="2.25" step=".05"
+        /></label>
+        <button id="restoreStyle">Вернуть исходное оформление</button>
       </section>
       <button id="closeSettings">Готово</button>
     </dialog>

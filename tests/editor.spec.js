@@ -112,3 +112,21 @@ test("theme persists and source mode preserves Obsidian properties and links", a
   await expect(page.locator("#source")).toHaveValue(raw);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 });
+test("style presets and independent typeface survive restart", async ({
+  page,
+}) => {
+  await page.locator("#settingsBtn").click();
+  await page.getByRole("button", { name: "Синие чернила" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-palette", "ink");
+  await page.locator("#family").selectOption("mono");
+  await page.locator("#closeSettings").click();
+  await page.reload();
+  await expect(page.locator(".tiptap")).toHaveCSS("font-family", /"PT Mono"/);
+  await expect(page.locator("html")).toHaveAttribute("data-palette", "ink");
+  await page.locator("#settingsBtn").click();
+  await page.locator("#restoreStyle").click();
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-palette",
+    "typewriter",
+  );
+});
