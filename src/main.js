@@ -351,6 +351,8 @@ async function openDoc(id) {
     $("#source").setSelectionRange(remembered.caret, remembered.caret);
   for (const id of ["star", "history", "sourceToggle", "export"])
     document.getElementById(id).disabled = false;
+  $("#docActions").hidden = false;
+  $("footer").hidden = false;
   $("article").hidden = false;
   $("#startPage").hidden = true;
   $("#toolbar").hidden = sourceMode;
@@ -411,7 +413,7 @@ $("#query").oninput = action(async () => {
   await flush();
   await refresh();
 });
-$("#focus").onclick = () => $("#app").classList.toggle("focused");
+
 $("#star").onclick = action(async () => {
   const id = current;
   const value = !$("#star").classList.contains("on");
@@ -517,10 +519,11 @@ const runCommand = commandKeys({
   }),
   save: action(flush),
   search: () => {
-    $("#app").classList.remove("focused");
+    if ($("#library").hidden) $("#focus").click();
     $("#query").focus();
   },
   folder: folderDialog,
+  sidebar: () => $("#focus").click(),
   compact: () => $("#compact").click(),
   settings: () => {
     if (!$("#settings").open) $("#settingsBtn").click();
@@ -542,13 +545,15 @@ function empty() {
   mode(false);
   for (const id of ["star", "history", "sourceToggle", "export"])
     document.getElementById(id).disabled = true;
+  $("#docActions").hidden = true;
+  $("footer").hidden = true;
   $("article").hidden = true;
   $("#toolbar").hidden = true;
   $("#startPage").hidden = false;
   editor.setEditable(false, false);
   $("#title").value = "";
   $("#title").disabled = true;
-  $("#crumb").textContent = "Нет открытого документа";
+  $("#crumb").textContent = "";
   countWords();
 }
 async function describeVault() {

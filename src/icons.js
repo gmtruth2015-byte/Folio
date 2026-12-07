@@ -1,3 +1,4 @@
+import settingsIcon from "lucide-static/icons/settings.svg?raw";
 import extra4 from "lucide-static/icons/folder-input.svg?raw";
 import extra3 from "lucide-static/icons/x.svg?raw";
 import extra2 from "lucide-static/icons/minimize.svg?raw";
@@ -26,6 +27,7 @@ import icon19 from "lucide-static/icons/file-text.svg?raw";
 import icon20 from "lucide-static/icons/rows-3.svg?raw";
 import icon21 from "lucide-static/icons/columns-3.svg?raw";
 const icons = {
+  settings: settingsIcon,
   "folder-input": extra4,
   x: extra3,
   minimize: extra2,

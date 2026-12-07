@@ -436,9 +436,6 @@ dialog h2 {
   padding: 12px;
   max-width: 85%;
 }
-.focused aside {
-  display: none;
-}
 .empty {
   font-size: 13px;
   color: var(--muted);
@@ -921,5 +918,161 @@ aside {
   }
   aside {
     padding-inline: 10px;
+  }
+}
+
+/* App-wide controls stay outside the scrolling document and sidebar. */
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+#app {
+  display: grid;
+  grid-template: "chrome chrome" auto "library editor" minmax(0, 1fr) / min(
+      var(--side-width, 242px),
+      45vw
+    ) minmax(0, 1fr);
+}
+#app.collapsed {
+  grid-template-columns: 0 minmax(0, 1fr);
+}
+#library {
+  grid-area: library;
+  width: 100%;
+  min-height: 0;
+}
+main {
+  grid-area: editor;
+  min-height: 0;
+  overflow: hidden;
+}
+.top {
+  grid-area: chrome;
+  gap: 8px;
+  padding: 5px 14px;
+  min-height: 46px;
+  white-space: nowrap;
+  background: var(--paper);
+}
+.top button {
+  flex: none;
+}
+.top #focus,
+.top #settingsBtn {
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 550;
+  min-height: 32px;
+}
+.top #focus[aria-expanded="false"] {
+  background: var(--selection);
+}
+.header-divider {
+  width: 1px;
+  height: 18px;
+  background: var(--line);
+}
+#docActions,
+.start-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#crumb {
+  min-width: 0;
+  color: var(--muted);
+}
+.tabstrip,
+#toolbar,
+footer {
+  flex-shrink: 0;
+}
+#scroll {
+  min-height: 0;
+}
+#startPage {
+  width: min(100%, 760px);
+  margin: 0 auto;
+  padding: clamp(35px, 8vh, 78px) clamp(20px, 4vw, 48px);
+}
+#startPage h2 {
+  margin: 0 0 22px;
+  font: normal clamp(27px, 3vw, 37px)/1.2 var(--writing-font, var(--serif));
+}
+.start-actions {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.start-actions button {
+  min-height: 37px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+}
+#pickDoc {
+  background: var(--accent);
+  color: var(--paper);
+  border-color: var(--accent);
+}
+.start-actions button:focus-visible {
+  outline-offset: 3px;
+}
+#settings[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.settings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.settings-body {
+  overflow: auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+.settings-head,
+.setting-tabs {
+  flex-shrink: 0;
+}
+#folderForm form > button + button,
+#moveForm form > button + button,
+#rescan {
+  margin-left: 8px;
+}
+#folderForm form > button,
+#moveForm form > button,
+#closeDialog,
+#picker [data-dismiss] {
+  border: 1px solid var(--line);
+}
+#app.compact .top #focus,
+#app.compact .top #settingsBtn {
+  padding: 2px 6px;
+  min-height: 26px;
+  font-size: 12px;
+}
+footer {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+@media (max-height: 600px) {
+  aside {
+    padding-top: 10px;
+  }
+  .brand {
+    margin-bottom: 10px;
+  }
+  .search {
+    margin-block: 8px;
+  }
+  .listlabel {
+    margin-top: 5px;
+  }
+  .local {
+    padding-block: 7px;
   }
 }

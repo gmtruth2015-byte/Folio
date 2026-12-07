@@ -7,7 +7,38 @@
   </head>
   <body>
     <div id="app">
-      <aside>
+      <header class="top" aria-label="Управление окном">
+        <button id="focus" aria-controls="library" aria-expanded="true">
+          <i data-icon="panel-left"></i
+          ><span id="sideAction">Свернуть меню</span>
+        </button>
+        <span class="header-divider" aria-hidden="true"></span
+        ><span id="crumb"></span><span class="push"></span>
+        <div id="docActions">
+          <button id="sourceToggle" title="Переключить режим Markdown">
+            Markdown</button
+          ><button id="star" title="В избранное" aria-label="В избранное">
+            <i data-icon="star"></i></button
+          ><button
+            id="history"
+            title="История версий"
+            aria-label="История версий"
+          >
+            <i data-icon="history"></i></button
+          ><button id="export"><i data-icon="download"></i>Экспорт</button>
+        </div>
+        <button
+          id="compact"
+          title="Компактные панели"
+          aria-label="Компактные панели"
+        >
+          <i data-icon="minimize"></i>
+        </button>
+        <button id="settingsBtn" aria-haspopup="dialog">
+          <i data-icon="settings"></i>Настройки
+        </button>
+      </header>
+      <aside id="library" aria-label="Библиотека">
         <header class="brand"><span class="mark">❧</span>Folio</header>
         <button class="new" id="new">
           <i data-icon="plus"></i> Новый документ
@@ -37,7 +68,7 @@
         <div id="notes"></div>
         <button id="import"><i data-icon="file-text"></i> Импорт текста</button
         ><input id="file" type="file" accept=".html,.htm,.txt,.md" hidden />
-        <button id="settingsBtn">Настройки</button>
+
         <div class="local">
           <i data-icon="hard-drive"></i
           ><span id="vaultName">Локальная библиотека</span>
@@ -53,33 +84,6 @@
         ></div>
       </aside>
       <main>
-        <header class="top">
-          <button
-            id="focus"
-            title="Показать или скрыть библиотеку"
-            aria-label="Показать или скрыть библиотеку"
-          >
-            <i data-icon="panel-left"></i></button
-          ><span class="crumb">Библиотека</span><span class="slash">/</span
-          ><span id="crumb"></span><span class="push"></span
-          ><button
-            id="compact"
-            title="Компактные панели"
-            aria-label="Компактные панели"
-          >
-            <i data-icon="minimize"></i></button
-          ><button id="sourceToggle" title="Переключить режим Markdown">
-            Markdown</button
-          ><button id="star" title="В избранное" aria-label="В избранное">
-            <i data-icon="star"></i></button
-          ><button
-            id="history"
-            title="История версий"
-            aria-label="История версий"
-          >
-            <i data-icon="history"></i></button
-          ><button id="export"><i data-icon="download"></i> Экспорт</button>
-        </header>
         <div class="tabstrip">
           <div id="tabs" role="tablist" aria-label="Открытые документы"></div>
           <button id="addTab" aria-label="Новая вкладка" title="Новая вкладка">
@@ -89,9 +93,14 @@
         <div id="toolbar" role="toolbar" aria-label="Форматирование"></div>
         <div id="scroll">
           <div id="startPage" hidden>
-            <h2>Открыть текст</h2>
-            <button id="pickDoc">Из хранилища…</button
-            ><button id="blankDoc">Новый документ</button>
+            <h2>Новая вкладка</h2>
+            <div class="start-actions">
+              <button id="pickDoc">
+                <i data-icon="folder"></i>Открыть из хранилища</button
+              ><button id="blankDoc">
+                <i data-icon="plus"></i>Новый документ
+              </button>
+            </div>
           </div>
           <article>
             <div class="paperlabel"><i data-icon="feather"></i> Рукопись</div>
@@ -118,80 +127,84 @@
       </main>
     </div>
     <div id="menu" hidden></div>
-    <dialog id="settings">
-      <h2>Настройки</h2>
+    <dialog id="settings" aria-labelledby="settingsTitle">
+      <div class="settings-head">
+        <h2 id="settingsTitle">Настройки</h2>
+        <button id="closeSettings">Готово</button>
+      </div>
       <div class="setting-tabs">
         <button data-pane="appearance" aria-pressed="true">Оформление</button
         ><button data-pane="workspacePane" aria-pressed="false">Редактор</button
         ><button data-pane="vaultPane" aria-pressed="false">Хранилища</button>
       </div>
-      <section id="workspacePane" hidden>
-        <h3>Панели</h3>
-        <label
-          >Компактный вид сверху<input
-            id="smallPanels"
-            type="checkbox" /></label
-        ><label
-          >Ширина библиотеки<input
-            id="sideWidth"
-            type="range"
-            min="156"
-            max="420"
-        /></label>
-        <h3>Счётчик текста</h3>
-        <label>Показывать слова<input id="showWords" type="checkbox" /></label
-        ><label
-          >Показывать символы<input id="showChars" type="checkbox" /></label
-        ><label
-          >Учитывать пробелы<input id="countSpaces" type="checkbox"
-        /></label>
-        <h3>Горячие клавиши</h3>
-        <div id="hotkeyList"></div>
-        <p id="keyHint" role="status"></p>
-      </section>
-      <section id="vaultPane" hidden>
-        <h3>Хранилище</h3>
-        <select id="vaultSelect" aria-label="Активное хранилище"></select>
-        <div id="vaultPath"></div>
-        <button id="chooseVault">Подключить папку Obsidian…</button
-        ><button id="rescan">Обновить список</button>
-      </section>
-      <section id="appearance">
-        <h3>Стиль рабочего места</h3>
-        <div id="palettes" role="group" aria-label="Палитра"></div>
-        <div class="preview"><p id="previewLine"></p></div>
-        <label
-          >Тема<select id="theme">
-            <option value="system">Как в системе</option>
-            <option value="light">Светлая</option>
-            <option value="dark">Тёмная</option>
-          </select></label
-        >
-        <label
-          >Шрифт текста<select id="family">
-            <option value="auto">По стилю оформления</option>
-            <option value="mono">PT Mono · машинопись</option>
-            <option value="plex">IBM Plex Mono</option>
-            <option value="serif">PT Serif</option>
-            <option value="literary">Spectral</option>
-            <option value="sans">Inter</option>
-          </select></label
-        >
-        <label
-          >Размер текста <output id="sizeValue"></output
-          ><input id="size" type="range" min="14" max="26"
-        /></label>
-        <label
-          >Ширина страницы <output id="widthValue"></output
-          ><input id="width" type="range" min="650" max="1300" step="10"
-        /></label>
-        <label
-          >Межстрочный интервал <output id="leadingValue"></output
-          ><input id="leading" type="range" min="1.25" max="2.25" step=".05"
-        /></label>
-        <button id="restoreStyle">Вернуть исходное оформление</button>
-      </section>
-      <button id="closeSettings">Готово</button>
+      <div class="settings-body">
+        <section id="workspacePane" hidden>
+          <h3>Панели</h3>
+          <label
+            >Компактный вид сверху<input
+              id="smallPanels"
+              type="checkbox" /></label
+          ><label
+            >Ширина библиотеки<input
+              id="sideWidth"
+              type="range"
+              min="156"
+              max="420"
+          /></label>
+          <h3>Счётчик текста</h3>
+          <label>Показывать слова<input id="showWords" type="checkbox" /></label
+          ><label
+            >Показывать символы<input id="showChars" type="checkbox" /></label
+          ><label
+            >Учитывать пробелы<input id="countSpaces" type="checkbox"
+          /></label>
+          <h3>Горячие клавиши</h3>
+          <div id="hotkeyList"></div>
+          <p id="keyHint" role="status"></p>
+        </section>
+        <section id="vaultPane" hidden>
+          <h3>Хранилище</h3>
+          <select id="vaultSelect" aria-label="Активное хранилище"></select>
+          <div id="vaultPath"></div>
+          <button id="chooseVault">Подключить папку Obsidian…</button
+          ><button id="rescan">Обновить список</button>
+        </section>
+        <section id="appearance">
+          <h3>Стиль рабочего места</h3>
+          <div id="palettes" role="group" aria-label="Палитра"></div>
+          <div class="preview"><p id="previewLine"></p></div>
+          <label
+            >Тема<select id="theme">
+              <option value="system">Как в системе</option>
+              <option value="light">Светлая</option>
+              <option value="dark">Тёмная</option>
+            </select></label
+          >
+          <label
+            >Шрифт текста<select id="family">
+              <option value="auto">По стилю оформления</option>
+              <option value="mono">PT Mono · машинопись</option>
+              <option value="plex">IBM Plex Mono</option>
+              <option value="serif">PT Serif</option>
+              <option value="literary">Spectral</option>
+              <option value="sans">Inter</option>
+            </select></label
+          >
+          <label
+            >Размер текста <output id="sizeValue"></output
+            ><input id="size" type="range" min="14" max="26"
+          /></label>
+          <label
+            >Ширина страницы <output id="widthValue"></output
+            ><input id="width" type="range" min="650" max="1300" step="10"
+          /></label>
+          <label
+            >Межстрочный интервал <output id="leadingValue"></output
+            ><input id="leading" type="range" min="1.25" max="2.25" step=".05"
+          /></label>
+          <button id="restoreStyle">Вернуть исходное оформление</button>
+        </section>
+      </div>
     </dialog>
     <dialog id="picker">
       <h2 id="pickTitle"></h2>

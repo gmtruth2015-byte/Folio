@@ -130,6 +130,7 @@ export function mountEditor(onUpdate) {
     const rect = anchor.getBoundingClientRect();
     menu.style.left = Math.max(8, Math.min(rect.left, innerWidth - 230)) + "px";
     menu.style.top = rect.bottom + 5 + "px";
+    menu.style.maxHeight = Math.max(50, innerHeight - rect.bottom - 13) + "px";
     menu.onmousedown = (e) => e.preventDefault();
   }
   function close() {

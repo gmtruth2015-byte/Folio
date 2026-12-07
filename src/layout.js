@@ -2,6 +2,7 @@ const key = "folio.workspace";
 const prefs = {
   width: 242,
   compact: false,
+  collapsed: false,
   words: true,
   characters: true,
   spaces: true,
@@ -16,6 +17,12 @@ export function initLayout(updateCount) {
       prefs.width + "px",
     );
     $("app").classList.toggle("compact", prefs.compact);
+    $("library").hidden = prefs.collapsed;
+    $("app").classList.toggle("collapsed", prefs.collapsed);
+    const label = prefs.collapsed ? "Показать меню" : "Свернуть меню";
+    $("sideAction").textContent = label;
+    $("focus").title = label;
+    $("focus").setAttribute("aria-expanded", String(!prefs.collapsed));
     $("compact").setAttribute("aria-pressed", String(prefs.compact));
     divider.setAttribute("aria-valuenow", prefs.width);
     $("sideWidth").value = prefs.width;
@@ -29,11 +36,12 @@ export function initLayout(updateCount) {
     prefs[prop] = value;
     apply();
     localStorage.setItem(key, JSON.stringify(prefs));
-    updateCount();
+    if (["words", "spaces", "characters"].includes(prop)) updateCount();
   }
   const width = (value) =>
     change("width", Math.min(420, Math.max(156, Math.round(value))));
   $("sideWidth").oninput = (e) => width(+e.target.value);
+  $("focus").onclick = () => change("collapsed", !prefs.collapsed);
   $("compact").onclick = () => change("compact", !prefs.compact);
   for (const [id, prop] of [
     ["smallPanels", "compact"],

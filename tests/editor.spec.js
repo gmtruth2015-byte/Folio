@@ -11,6 +11,17 @@ test.beforeEach(async ({ page }) => {
       transformCallback: () => 1,
       invoke: async (cmd, args) => {
         const docs = JSON.parse(localStorage.testDocs || "[]");
+        if (cmd === "versions") return [];
+        if (cmd === "export_html") {
+          sessionStorage.testExport = args.html;
+          return true;
+        }
+        if (cmd === "favorite") {
+          docs.find((d) => d.id === args.id).favorite = args.value;
+          localStorage.testDocs = JSON.stringify(docs);
+          return;
+        }
+
         if (cmd === "vault_path")
           return {
             root: "/cloud/Folio",
@@ -216,4 +227,129 @@ test("folder tree, sized panels and command palette", async ({ page }) => {
     "aria-pressed",
     "false",
   );
+});
+for (const [width, height, theme] of [
+  [760, 520, "dark"],
+  [1200, 800, "light"],
+]) {
+  test(`window controls, dialogs and empty tab at ${width} × ${height} (${theme})`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width, height });
+    const errors = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+    const toggle = page.locator("#focus"),
+      settings = page.locator("#settingsBtn");
+    async function reachable(locator) {
+      await expect(locator).toBeVisible();
+      expect(
+        await locator.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return (
+            r.left >= 0 &&
+            r.right <= innerWidth + 1 &&
+            r.top >= 0 &&
+            r.bottom <= innerHeight + 1 &&
+            el.contains(
+              document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2),
+            )
+          );
+        }),
+      ).toBe(true);
+    }
+    await reachable(toggle);
+    await reachable(settings);
+    await settings.click();
+    await page.selectOption("#theme", theme);
+    await page.getByRole("button", { name: "Редактор", exact: true }).click();
+    await page
+      .locator("#hotkeyList")
+      .getByRole("button", { name: "Восстановить сочетания" })
+      .scrollIntoViewIfNeeded();
+    await reachable(page.locator("#closeSettings"));
+    await page.getByRole("button", { name: "Хранилища", exact: true }).click();
+    await expect(page.locator("#vaultSelect")).toBeVisible();
+    await page.locator("#closeSettings").click();
+    await page.locator("#newFolder").click();
+    await reachable(page.locator("#folderForm [data-dismiss]"));
+    await page.locator("#folderForm [data-dismiss]").click();
+    await page.locator(".noteline").first().hover();
+    await page.locator(".moveFile").first().click();
+    await reachable(page.locator("#moveFolder"));
+    await page.locator("#moveForm [data-dismiss]").click();
+    await page.locator("#sourceToggle").click();
+    await expect(page.locator("#source")).toBeVisible();
+    await page.locator("#sourceToggle").click();
+    await page.locator("#history").click();
+    await reachable(page.locator("#closeDialog"));
+    await page.locator("#closeDialog").click();
+    await page.locator("#addTab").click();
+    await page
+      .getByRole("button", { name: "Свернуть меню", exact: true })
+      .click();
+    await expect(page.locator("#library")).toBeHidden();
+    await page.reload();
+    await reachable(settings);
+    await expect(toggle).toHaveText("Показать меню");
+    await expect(page.locator("#library")).toBeHidden();
+    const open = page.locator("#pickDoc"),
+      create = page.locator("#blankDoc");
+    await reachable(open);
+    await reachable(create);
+    if (process.env.FOLIO_CAPTURE_UI)
+      await page.screenshot({
+        path: process.env.FOLIO_CAPTURE_UI + "/blank-" + width + ".png",
+      });
+    await open.click();
+    await page.locator("#pickResults button").first().click();
+    await expect(page.locator(".tiptap")).toBeVisible();
+    await toggle.click();
+    await expect(page.locator("#library")).toBeVisible();
+    if (process.env.FOLIO_CAPTURE_UI)
+      await page.screenshot({
+        path: process.env.FOLIO_CAPTURE_UI + "/editor-" + width + ".png",
+      });
+    expect(errors).toEqual([]);
+    await expect(page.locator("#error")).toBeHidden();
+  });
+}
+test("import, search, favorites and export remain usable in the smallest window", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 760, height: 520 });
+  const name = "Глава " + "о путешествии ".repeat(12);
+  await page
+    .locator("#file")
+    .setInputFiles({
+      name: name.trim() + ".md",
+      mimeType: "text/markdown",
+      buffer: Buffer.from("## Путевые заметки\n\nЛес у реки."),
+    });
+  await expect(page.locator(".tiptap h2")).toHaveText("Путевые заметки");
+  await page.locator("#star").click();
+  await page.locator("#stars").click();
+  await expect(page.locator(".note")).toHaveCount(1);
+  await page.locator("#all").click();
+  await page.locator("#query").fill("Лес у реки");
+  await expect(page.locator(".note")).toHaveCount(1);
+  await page.locator("#export").click();
+  await expect
+    .poll(() => page.evaluate(() => sessionStorage.testExport))
+    .toContain("Путевые заметки");
+  for (const palette of ["Синие чернила", "Машинопись", "Шалфей", "Графит"]) {
+    await page.locator("#settingsBtn").click();
+    await page.getByRole("button", { name: palette, exact: true }).click();
+    for (const theme of ["light", "dark"]) {
+      await page.selectOption("#theme", theme);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    }
+    await page.locator("#closeSettings").click();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await expect(page.locator("#focus")).toBeInViewport();
+    await expect(page.locator("#settingsBtn")).toBeInViewport();
+  }
 });
