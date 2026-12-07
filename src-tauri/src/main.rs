@@ -204,6 +204,18 @@ fn move_note(state: State<Library>, id: i64, folder: String) -> Result<()> {
 }
 
 #[tauri::command]
+fn trash_note(state: State<Library>, id: i64) -> Result<()> {
+    state.db()?.trash_note(id)
+}
+#[tauri::command]
+fn list_trash(state: State<Library>) -> Result<Vec<vault::trash::TrashEntry>> {
+    state.db()?.trashed()
+}
+#[tauri::command]
+fn restore_note(state: State<Library>, key: String) -> Result<String> {
+    state.db()?.restore_note(&key)
+}
+#[tauri::command]
 fn write_clipboard(text: String, html: Option<String>) -> Result<()> {
     let mut cb = arboard::Clipboard::new().map_err(|_| "Буфер обмена недоступен.")?;
     match html {
@@ -260,9 +272,18 @@ fn set_ui_language(app: tauri::AppHandle, language: String) -> Result<()> {
                     ("Выделить всё", "Select All"),
                     ("", ""),
                     ("Найти в тексте…", "Find in Document…"),
+                    ("Найти и заменить…", "Find and Replace…"),
                 ],
             ),
-            ("Вид", "View", vec![("Полный экран", "Toggle Full Screen")]),
+            (
+                "Вид",
+                "View",
+                vec![
+                    ("Полный экран", "Toggle Full Screen"),
+                    ("", ""),
+                    ("Оглавление", "Outline"),
+                ],
+            ),
             (
                 "Окно",
                 "Window",
@@ -334,6 +355,22 @@ fn install_menu(app: &tauri::App) -> tauri::Result<()> {
         true,
         None::<&str>,
     )?)?;
+    edit.append(&MenuItem::with_id(
+        handle,
+        "folio-replace",
+        "Найти и заменить…",
+        true,
+        None::<&str>,
+    )?)?;
+    let view = items[3].as_submenu_unchecked();
+    view.append(&PredefinedMenuItem::separator(handle)?)?;
+    view.append(&MenuItem::with_id(
+        handle,
+        "folio-outline",
+        "Оглавление",
+        true,
+        None::<&str>,
+    )?)?;
     app.set_menu(menu)?;
     app.on_menu_event(|app, event| {
         if let Some(command) = event.id().as_ref().strip_prefix("folio-") {
@@ -381,6 +418,9 @@ fn main() {
             create_note,
             new_folder,
             move_note,
+            trash_note,
+            list_trash,
+            restore_note,
             read_note,
             save_note,
             favorite,

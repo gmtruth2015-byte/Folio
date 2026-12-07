@@ -1,3 +1,4 @@
+import { replacementTools } from "./replace.js";
 import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { t, onLanguage } from "./i18n.js";
@@ -58,6 +59,11 @@ export function documentFind(editor, hasDocument) {
     marks = [],
     matchCase = false;
   const isSource = () => !source.hidden;
+  const replace = replacementTools(editor, {
+    openFind: open,
+    refresh,
+    getHits: () => ({ hits, current }),
+  });
   function decorate(set) {
     if (key.getState(editor.state) !== set)
       editor.view.dispatch(
@@ -70,6 +76,7 @@ export function documentFind(editor, hasDocument) {
         ? current + 1 + " / " + hits.length
         : t("Совпадений нет")
       : "";
+    el("replaceOne").disabled = el("replaceAll").disabled = !hits.length;
     el("findPrev").disabled = el("findNext").disabled = hits.length === 0;
   }
   function syncSourceScroll() {
@@ -147,10 +154,12 @@ export function documentFind(editor, hasDocument) {
     }
     const anchor = reset ? start : (hits[current]?.from ?? 0);
     const literal = field.value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    hits = findRanges(
-      new RegExp(literal, matchCase ? "gu" : "giu"),
-      editor.state.doc,
-      isSource() ? source.value : null,
+    hits = replace.filter(
+      findRanges(
+        new RegExp(literal, matchCase ? "gu" : "giu"),
+        editor.state.doc,
+        isSource() ? source.value : null,
+      ),
     );
     current = hits.length ? hits.findIndex((hit) => hit.from >= anchor) : -1;
     if (current < 0 && hits.length) current = hits.length - 1;
@@ -198,6 +207,7 @@ export function documentFind(editor, hasDocument) {
   function close(focus = false) {
     if (bar.hidden) return;
     const hit = hits[current];
+    replace.reset();
     bar.hidden = true;
     el("findButton").setAttribute("aria-expanded", "false");
     clear();
@@ -248,5 +258,5 @@ export function documentFind(editor, hasDocument) {
     if (!bar.hidden) refresh();
   });
   onLanguage(count);
-  return { open, close, refresh };
+  return { open, close, refresh, replace };
 }

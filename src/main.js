@@ -1,3 +1,4 @@
+import { openOutline, pinTableHeaders } from "./navigation.js";
 import { documentFind } from "./find.js";
 import { installContextMenu } from "./context-menu.js";
 import { t, onLanguage, language, bindChrome } from "./i18n.js";
@@ -66,7 +67,10 @@ const editor = mountEditor(() => {
   stage();
 });
 const find = documentFind(editor, () => !!current);
+const updateHeaders = pinTableHeaders(editor);
 function mode(raw) {
+  if (raw !== sourceMode) find.replace.reset();
+  updateHeaders();
   sourceMode = raw;
   $("#source").hidden = !raw;
   $("#editor").hidden = raw;
@@ -76,6 +80,7 @@ function mode(raw) {
   find.refresh(true);
 }
 function renderMarkdown(raw, forceSource) {
+  find.replace.reset();
   const parts = splitProperties(raw);
   prefix = parts.prefix;
   $("#source").value = raw;
@@ -333,6 +338,7 @@ async function quickOpen() {
     })),
   );
 }
+$("#outlineButton").onclick = () => openOutline(editor);
 $("#addTab").onclick = action(blankTab);
 $("#pickDoc").onclick = action(quickOpen);
 $("#blankDoc").onclick = action(() => newDoc());
@@ -379,7 +385,7 @@ async function openDoc(id) {
   $("#title").disabled = false;
   $("#source").disabled = false;
   current = id;
-  $("#findButton").disabled = false;
+  $("#outlineButton").disabled = $("#findButton").disabled = false;
   find.refresh(true);
   action(updateCloud)();
   $("#title").value = latest?.title ?? title;
@@ -517,6 +523,53 @@ $("#history").onclick = action(async () => {
   $("#dialog").showModal();
 });
 $("#closeDialog").onclick = () => $("#dialog").close();
+async function trashNote(id) {
+  const app = $("#app");
+  if (app.inert) return;
+  app.inert = true;
+  try {
+    await flush();
+    await invoke("trash_note", { id });
+    await closeTab(id);
+    tabs.closed = tabs.closed.filter((closed) => closed !== id);
+    await refresh();
+  } finally {
+    app.inert = false;
+  }
+}
+async function drawTrash() {
+  const entries = await invoke("list_trash"),
+    list = $("#trashList");
+  list.replaceChildren();
+  if (!entries.length) list.textContent = t("Корзина пуста.");
+  for (const entry of entries) {
+    const line = document.createElement("div"),
+      path = document.createElement("span"),
+      button = document.createElement("button");
+    line.className = "trash-entry";
+    path.textContent = entry.relative;
+    button.textContent = t("Восстановить");
+    button.onclick = async () => {
+      button.disabled = true;
+      try {
+        const restored = await invoke("restore_note", { key: entry.key });
+        await refresh();
+        await drawTrash();
+        $("#trashStatus").textContent = t("Восстановлено: ") + restored;
+      } catch (err) {
+        $("#trashStatus").textContent = t(String(err));
+        button.disabled = false;
+      }
+    };
+    line.append(path, button);
+    list.append(line);
+  }
+}
+$("#trashButton").onclick = action(async () => {
+  await drawTrash();
+  $("#trashStatus").textContent = "";
+  $("#trashDialog").showModal();
+});
 const neighbor = (step) => {
   if (tabs.ids.length)
     return visit(
@@ -543,6 +596,10 @@ const runCommand = commandKeys({
   }),
   save: action(flush),
   find: find.open,
+  replace: () => find.replace.open(),
+  outline: () => {
+    if (current) openOutline(editor);
+  },
   search: () => {
     if ($("#library").hidden) $("#focus").click();
     $("#query").focus();
@@ -569,7 +626,7 @@ listen("folio-command", ({ payload }) => {
 }).catch(report);
 function empty() {
   find.close();
-  $("#findButton").disabled = true;
+  $("#outlineButton").disabled = $("#findButton").disabled = true;
   current = null;
   $("#cloudState").textContent = "";
   baseText = liveText = "";
@@ -831,6 +888,7 @@ installContextMenu(
             await refresh();
           },
         ),
+        item("В корзину", () => trashNote(row.id)),
       ];
     }
     const folder = target.closest("[data-folder]");

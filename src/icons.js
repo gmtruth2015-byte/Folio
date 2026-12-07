@@ -1,3 +1,5 @@
+import trashIcon from "lucide-static/icons/trash-2.svg?raw";
+import outlineIcon from "lucide-static/icons/list-tree.svg?raw";
 import settingsIcon from "lucide-static/icons/settings.svg?raw";
 import extra4 from "lucide-static/icons/folder-input.svg?raw";
 import extra3 from "lucide-static/icons/x.svg?raw";
@@ -27,6 +29,8 @@ import icon19 from "lucide-static/icons/file-text.svg?raw";
 import icon20 from "lucide-static/icons/rows-3.svg?raw";
 import icon21 from "lucide-static/icons/columns-3.svg?raw";
 const icons = {
+  trash: trashIcon,
+  outline: outlineIcon,
   settings: settingsIcon,
   "folder-input": extra4,
   x: extra3,

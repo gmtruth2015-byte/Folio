@@ -1,3 +1,4 @@
+pub mod trash;
 use crate::{message, store, Result};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
@@ -271,6 +272,9 @@ impl Vault {
                 |r| r.get(0),
             )
             .map_err(message)?;
+        if Path::new(&rel).starts_with(".folio-trash") {
+            return Err("Документ находится в корзине".into());
+        }
         let path = self.root.join(rel);
         let parent = path
             .parent()
@@ -313,6 +317,13 @@ impl Vault {
         if src == dest {
             return Ok(());
         }
+        self.relocate(&src, &dest)
+    }
+    fn relocate(&mut self, src: &Path, dest: &Path) -> Result<()> {
+        let old = src
+            .strip_prefix(&self.root)
+            .map_err(message)?
+            .to_string_lossy();
         let relative = dest
             .strip_prefix(&self.root)
             .map_err(message)?
@@ -320,18 +331,18 @@ impl Vault {
         let root = self.root_key();
         let tx = self.db.transaction().map_err(message)?;
         tx.execute(
-            "DELETE FROM files WHERE root=? AND relative=? AND id<>?",
-            params![root, relative, id],
+            "DELETE FROM files WHERE root=? AND relative=?",
+            params![root, relative],
         )
         .map_err(message)?;
         tx.execute(
-            "UPDATE files SET relative=? WHERE id=?",
-            params![relative, id],
+            "UPDATE files SET relative=? WHERE root=? AND relative=?",
+            params![relative, root, old],
         )
         .map_err(message)?;
-        move_exclusive(&src, &dest).map_err(message)?;
+        move_exclusive(src, dest).map_err(message)?;
         if let Err(e) = tx.commit() {
-            move_exclusive(&dest, &src).map_err(message)?;
+            move_exclusive(dest, src).map_err(message)?;
             return Err(message(e));
         }
         Ok(())

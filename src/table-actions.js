@@ -8,7 +8,13 @@ import {
 export function tableActions(editor) {
   const { state } = editor;
   const rect = selectedRect(state);
-  const items = [];
+  const items = [
+    {
+      label: "Заменить в этом столбце…",
+      run: () =>
+        editor.view.dom.dispatchEvent(new Event("folio-column-replace")),
+    },
+  ];
   for (const [label, move, from, step, limit] of [
     ["Строку вверх", moveTableRow, rect.top, -1, rect.map.height],
     ["Строку вниз", moveTableRow, rect.top, 1, rect.map.height],

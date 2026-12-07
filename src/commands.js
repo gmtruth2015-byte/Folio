@@ -11,6 +11,8 @@ const items = [
   ["next", "Следующая вкладка", "Ctrl+Tab"],
   ["previous", "Предыдущая вкладка", "Ctrl+Shift+Tab"],
   ["save", "Сохранить документ", "Mod+KeyS"],
+  ["outline", "Оглавление", ""],
+  ["replace", "Найти и заменить", mac ? "Mod+Alt+KeyF" : "Mod+KeyH"],
   ["find", "Найти в тексте", "Mod+KeyF"],
   ["search", "Поиск по библиотеке", "Mod+KeyK"],
   ["folder", "Новая папка", ""],
@@ -22,11 +24,12 @@ const defaults = Object.fromEntries(items.map(([id, , key]) => [id, key]));
 const savedKeys = JSON.parse(localStorage.getItem("folio.keys") || "{}");
 const keys = { ...defaults, ...savedKeys };
 // Existing users may already have assigned the new default to another command.
-if (
-  !Object.hasOwn(savedKeys, "find") &&
-  Object.values(savedKeys).includes(defaults.find)
-)
-  keys.find = "";
+for (const id of ["find", "replace"])
+  if (
+    !Object.hasOwn(savedKeys, id) &&
+    Object.values(savedKeys).includes(defaults[id])
+  )
+    keys[id] = "";
 function label(key) {
   return key
     .split("+")

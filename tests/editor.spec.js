@@ -55,9 +55,21 @@ test.beforeEach(async ({ page }, testInfo) => {
           localStorage.testRoot = args.path;
           return;
         }
+        if (cmd === "trash_note" || cmd === "restore_note") {
+          const doc = docs.find((d) => d.id === Number(args.id ?? args.key));
+          doc.trashed = cmd === "trash_note";
+          localStorage.testDocs = JSON.stringify(docs);
+          return doc.relative;
+        }
+        if (cmd === "list_trash")
+          return docs
+            .filter((d) => d.trashed)
+            .map((d) => ({ key: String(d.id), relative: d.relative }));
         if (cmd === "entries")
           return {
-            notes: docs.filter((d) => (d.title + d.plain).includes(args.query)),
+            notes: docs.filter(
+              (d) => !d.trashed && (d.title + d.plain).includes(args.query),
+            ),
             folders: JSON.parse(localStorage.testFolders || "[]"),
           };
         if (cmd === "new_folder") {
@@ -908,4 +920,182 @@ test("live document find follows tabs, edits, localization and empty tabs", asyn
   await page.locator("#addTab").click();
   await expect(page.locator("#findBar")).toBeHidden();
   await expect(page.locator("#findButton")).toBeDisabled();
+});
+
+async function importManuscript(page, name, markdown) {
+  await page.locator("#file").setInputFiles({
+    name: name + ".md",
+    mimeType: "text/markdown",
+    buffer: Buffer.from(markdown),
+  });
+  await expect(page.locator("#title")).toHaveValue(name);
+}
+test("column replacement skips adjacent and merged cells, preserves marks and undoes as one edit", async ({
+  page,
+}) => {
+  const raw =
+    "Слово\n\n<table><tr><th>A</th><th>B</th></tr><tr><td>слово</td><td><strong>Слово</strong></td></tr><tr><td colspan='2'>слово</td></tr><tr><td>слово</td><td>слово</td></tr></table>\n\n| C | D |\n| --- | --- |\n| слово | слово |";
+  await importManuscript(page, "Columns", raw);
+  const first = page.locator(".tiptap table").first(),
+    row = first.locator("tr").nth(1);
+  await contextAction(
+    page,
+    row.locator("td").nth(1),
+    "Таблица",
+    "Заменить в этом столбце…",
+  );
+  await expect(page.locator("#replaceScope")).toHaveValue("column");
+  await page.locator("#findQuery").fill("слово");
+  await expect(page.locator("#findCount")).toHaveText("1 / 2");
+  await page.locator("#replacement").fill("термин");
+  await page.locator("#replaceAll").click();
+  await expect(row.locator("strong")).toHaveText("термин");
+  await expect(row.locator("td").first()).toHaveText("слово");
+  await expect(first.locator("td[colspan='2']")).toHaveText("слово");
+  await expect(page.locator(".tiptap table").nth(1)).toContainText("слово");
+  await expect(page.locator("#replaceStatus")).toHaveText("Заменено: 2");
+  await page.locator("#findClose").click();
+  await page
+    .locator("#toolbar button")
+    .filter({ has: page.locator("svg") })
+    .first()
+    .click();
+  await expect(row.locator("strong")).toHaveText("Слово");
+  await expect(first).not.toContainText("термин");
+});
+test("visual and Markdown replacements respect selection and literal replacement characters", async ({
+  page,
+}) => {
+  await importManuscript(page, "Text", "лес лес лес");
+  const body = page.locator(".tiptap");
+  await body.focus();
+  await body.locator("p").evaluate((p) => {
+    const r = document.createRange();
+    r.setStart(p.firstChild, 4);
+    r.setEnd(p.firstChild, 7);
+    const sel = getSelection();
+    sel.removeAllRanges();
+    sel.addRange(r);
+  });
+  await page.keyboard.press(
+    (await page.evaluate(() => /mac/i.test(navigator.platform)))
+      ? "Meta+Alt+f"
+      : "Control+h",
+  );
+  await page.locator("#replaceScope").selectOption("selection");
+  await page.locator("#findQuery").fill("лес");
+  await expect(page.locator("#findCount")).toHaveText("1 / 1");
+  await page.locator("#replacement").fill("$1");
+  await page.locator("#replaceOne").click();
+  await expect(body).toHaveText("лес $1 лес");
+  await page.locator("#sourceToggle").click();
+  const s = page.locator("#source");
+  await s.fill("лес лес лес [[x]]");
+  await s.focus();
+  await s.evaluate((e) => e.setSelectionRange(0, 7));
+  await page.locator("#replaceToggle").click();
+  await page.locator("#replaceScope").selectOption("selection");
+  await page.locator("#findQuery").fill("лес");
+  await page.locator("#replacement").fill("луг");
+  await page.locator("#replaceAll").click();
+  await expect(s).toHaveValue("луг луг лес [[x]]");
+  await s.focus();
+  await page.keyboard.press(
+    (await page.evaluate(() => /mac/i.test(navigator.platform)))
+      ? "Meta+z"
+      : "Control+z",
+  );
+  await expect(s).toHaveValue("лес лес лес [[x]]");
+  await page.locator("#replaceToggle").click();
+  await page.locator("#replacement").fill("");
+  await page.locator("#replaceAll").click();
+  await expect(s).toHaveValue("   [[x]]");
+});
+test("outline opens repeated headings in rich text and Markdown, skipping YAML and code fences", async ({
+  page,
+}) => {
+  const raw =
+    "---\ntags: [проект]\n---\n\n# **Начало**\n\n> - #### Вложенный\n\n```md\n# Пример\n```\n\n" +
+    "Абзац\n\n".repeat(90) +
+    "Сцена\n-----\n\n### Сцена\n\n[[Лето]]";
+  await importManuscript(page, "Outline", raw);
+  await page.locator("#outlineButton").click();
+  const list = page.locator("#outlineList");
+  await expect(list.locator("button")).toHaveText([
+    "Начало",
+    "Вложенный",
+    "Сцена",
+    "Сцена",
+  ]);
+  await list.getByRole("button", { name: "Сцена" }).last().click();
+  expect(
+    await page
+      .locator("#source")
+      .evaluate((s) => s.value.slice(s.selectionStart, s.selectionStart + 3)),
+  ).toBe("###");
+  expect(
+    await page.locator("#source").evaluate((s) => s.scrollTop),
+  ).toBeGreaterThan(0);
+  await page.locator("#sourceToggle").click();
+  await page.locator("#outlineButton").click();
+  await list.getByRole("button", { name: "Сцена" }).last().click();
+  expect(
+    await page.evaluate(
+      () => getSelection().anchorNode.parentElement.closest("h3")?.textContent,
+    ),
+  ).toBe("Сцена");
+});
+test("header follows vertical scroll and the editor preference persists", async ({
+  page,
+}) => {
+  await importManuscript(
+    page,
+    "Table",
+    "| A | B |\n| --- | --- |\n" +
+      Array.from({ length: 60 }, (_, i) => "| " + i + " | text |").join("\n"),
+  );
+  const c = page.locator("#scroll"),
+    th = page.locator(".tiptap th").first();
+  await c.evaluate((el) => (el.scrollTop = 650));
+  const distance = () =>
+    th.evaluate((el) =>
+      Math.abs(
+        el.getBoundingClientRect().top -
+          document.querySelector("#scroll").getBoundingClientRect().top,
+      ),
+    );
+  await expect.poll(distance).toBeLessThan(3);
+  await page.locator("#settingsBtn").click();
+  await page.locator('[data-pane="workspacePane"]').click();
+  await page.locator("#pinHeaders").uncheck();
+  await page.locator("#closeSettings").click();
+  await expect.poll(distance).toBeGreaterThan(100);
+  await page.reload();
+  await c.evaluate((el) => (el.scrollTop = 650));
+  await expect.poll(distance).toBeGreaterThan(100);
+});
+test("trash closes the removed tab and restores a manuscript with its pending edit", async ({
+  page,
+}) => {
+  await importManuscript(page, "Delete me", "before");
+  await page.locator(".tiptap p").click();
+  await page.keyboard.press("End");
+  await page.keyboard.insertText("!");
+  await contextAction(
+    page,
+    page.locator(".note").filter({ hasText: "Delete me" }),
+    null,
+    "В корзину",
+  );
+  await expect(page.getByRole("tab", { name: "Delete me" })).toHaveCount(0);
+  await expect(
+    page.locator(".note").filter({ hasText: "Delete me" }),
+  ).toHaveCount(0);
+  await page.locator("#trashButton").click();
+  await expect(page.locator("#trashList")).toContainText("Delete me.md");
+  await page.getByRole("button", { name: "Восстановить", exact: true }).click();
+  await expect(page.locator("#trashList")).toHaveText("Корзина пуста.");
+  await page.locator("#trashDialog [data-dismiss]").click();
+  await page.locator(".note").filter({ hasText: "Delete me" }).click();
+  await expect(page.locator(".tiptap")).toHaveText("before!");
 });
