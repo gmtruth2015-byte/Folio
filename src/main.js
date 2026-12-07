@@ -15,10 +15,14 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { icon } from "./icons.js";
 import { mountEditor, blank, sample, escapeHtml } from "./editor.js";
 
-bindChrome(document.body);
+for (const select of document.querySelectorAll("select[data-options]")) {
+  for (const opt of document.getElementById(select.dataset.options).options)
+    select.add(opt.cloneNode(true));
+}
 const $ = (selector) => document.querySelector(selector);
 for (const el of document.querySelectorAll("[data-icon]"))
   el.outerHTML = icon(el.dataset.icon);
+bindChrome(document.body);
 if (!navigator.platform.toLowerCase().includes("mac"))
   document.querySelector("kbd").textContent = "Ctrl K";
 let current = null,
@@ -545,6 +549,11 @@ const runCommand = commandKeys({
   },
 });
 listen("folio-command", ({ payload }) => {
+  if ($("#welcome").open) {
+    if (payload === "close-tab" && !$("#finishWelcome").disabled)
+      $("#finishWelcome").click();
+    return;
+  }
   const modal = document.querySelector("dialog[open]");
   if (payload === "close-tab" && modal) {
     modal.close();
@@ -574,14 +583,20 @@ function empty() {
 async function describeVault() {
   vault = await invoke("vault_path");
   tree.use(vault.root);
-  const select = $("#vaultSelect");
-  select.replaceChildren();
-  for (const path of new Set([vault.cloud, ...vault.paths, vault.root])) {
-    select.add(
-      new Option(path === vault.cloud ? "iCloud Drive / Folio" : path, path),
-    );
+  for (const select of [$("#vaultSelect"), $("#welcomeVault")]) {
+    select.replaceChildren();
+    for (const path of new Set([vault.cloud, ...vault.paths, vault.root])) {
+      const option = new Option(
+        path === vault.cloud ? "iCloud Drive / Folio" : path,
+        path,
+      );
+      option.title = path;
+      select.add(option);
+    }
+    select.value = vault.root;
+    select.title = vault.root;
   }
-  select.value = vault.root;
+  drawVaultHint();
   $("#vaultPath").textContent = vault.root;
   $("#vaultName").textContent =
     vault.root === vault.cloud
@@ -617,27 +632,96 @@ async function activate(seed = false) {
     );
   }
 }
-async function changeVault(pick) {
-  await flush();
-  const app = $("#app");
+function drawVaultHint() {
+  if (!vault) return;
+  $("#welcomeVaultHint").textContent = t(
+    vault.available
+      ? "Здесь хранятся файлы .md. Можно выбрать папку Obsidian."
+      : "Папка недоступна. Выберите другую папку или подключите хранилище.",
+  );
+}
+onLanguage(() => {
+  drawVaultHint();
+  if (!$("#welcomeError").hidden)
+    $("#welcomeError").textContent = t($("#welcomeError").dataset.message);
+});
+const welcomeKey = "folio.welcome.completed";
+let workspaceReady = false;
+function openWelcome() {
+  const dialog = $("#welcome");
+  $("#welcomeError").hidden = true;
+  dialog.showModal();
+  return new Promise((resolve) =>
+    dialog.addEventListener(
+      "close",
+      () => {
+        localStorage.setItem(welcomeKey, "1");
+        resolve();
+      },
+      { once: true },
+    ),
+  );
+}
+$("#finishWelcome").onclick = () => $("#welcome").close();
+$("#welcome").oncancel = (e) => {
+  if ($("#finishWelcome").disabled) e.preventDefault();
+};
+$("#reopenWelcome").onclick = async () => {
+  $("#settings").close();
+  await openWelcome();
+  $("#settingsBtn").focus();
+};
+async function changeVault(pick, path) {
+  const app = $("#app"),
+    welcome = $("#welcome").open;
+  const wasInert = app.inert;
   app.inert = true;
   syncing = true;
+  for (const el of [
+    $("#welcomeChoose"),
+    $("#welcomeVault"),
+    $("#finishWelcome"),
+  ])
+    el.disabled = true;
+  $("#welcomeError").hidden = true;
   try {
+    await flush();
     if (pick) {
       if (!(await invoke("choose_vault"))) return;
-    } else await invoke("switch_vault", { path: $("#vaultSelect").value });
-    ++switchEpoch;
-    current = null;
-    await activate();
-    $("#settings").close();
+    } else await invoke("switch_vault", { path });
+    if (workspaceReady) {
+      ++switchEpoch;
+      current = null;
+      await describeVault();
+      await recoverDrafts();
+      await activate();
+    }
+    if (!welcome) $("#settings").close();
+  } catch (err) {
+    if (!welcome) throw err;
+    $("#welcomeError").dataset.message = String(err);
+    $("#welcomeError").textContent = t(String(err));
+    $("#welcomeError").hidden = false;
   } finally {
-    app.inert = false;
-    syncing = false;
-    await describeVault();
+    try {
+      await describeVault();
+    } finally {
+      app.inert = wasInert;
+      syncing = false;
+      for (const el of [
+        $("#welcomeChoose"),
+        $("#welcomeVault"),
+        $("#finishWelcome"),
+      ])
+        el.disabled = false;
+    }
   }
 }
-$("#chooseVault").onclick = action(() => changeVault(true));
-$("#vaultSelect").onchange = action(() => changeVault(false));
+$("#chooseVault").onclick = $("#welcomeChoose").onclick = action(() =>
+  changeVault(true),
+);
+for (const select of [$("#vaultSelect"), $("#welcomeVault")])
+  select.onchange = action(() => changeVault(false, select.value));
 async function syncDisk() {
   if (!vault || syncing || pending.size || document.hidden || $("#app").inert)
     return;
@@ -668,18 +752,26 @@ async function syncDisk() {
   }
 }
 $("#rescan").onclick = action(syncDisk);
+async function recoverDrafts() {
+  for (const key of Object.keys(localStorage).filter((k) =>
+    k.startsWith("folio.draft."),
+  )) {
+    const doc = JSON.parse(localStorage.getItem(key));
+    if (doc.root === vault.root) pending.set(doc.id, doc);
+  }
+  await flush();
+}
 async function start() {
   $("#app").inert = true;
   try {
     await describeVault();
-    for (const key of Object.keys(localStorage).filter((k) =>
-      k.startsWith("folio.draft."),
-    )) {
-      const doc = JSON.parse(localStorage.getItem(key));
-      if (doc.root === vault.root) pending.set(doc.id, doc);
+    await recoverDrafts();
+    if (!localStorage.getItem(welcomeKey)) {
+      await openWelcome();
+      await recoverDrafts();
     }
-    await flush();
     await activate(true);
+    workspaceReady = true;
   } finally {
     $("#app").inert = false;
   }

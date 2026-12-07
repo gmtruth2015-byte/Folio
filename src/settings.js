@@ -58,6 +58,9 @@ function apply() {
   const preset = palettes[prefs.palette] || palettes.typewriter;
   const font = fonts[prefs.family] || fonts[preset.font];
   const root = document.documentElement;
+  resetControls();
+  byId("welcomeTheme").value = prefs.theme;
+  byId("welcomeFamily").value = prefs.family;
   root.dataset.theme = theme;
   root.dataset.palette = prefs.palette;
   const colors = preset[theme];
@@ -78,7 +81,7 @@ function apply() {
       id === "leading"
         ? Number(prefs[id]).toLocaleString(language)
         : prefs[id] + " px";
-  for (const control of byId("palettes").children) {
+  for (const control of document.querySelectorAll(".palette-options button")) {
     const variant = palettes[control.value][theme];
     control.style.setProperty("--swatch-paper", variant[0]);
     control.style.setProperty("--swatch-ink", variant[2]);
@@ -98,23 +101,33 @@ function resetControls() {
     byId(id).value = prefs[id];
 }
 export function settings() {
-  for (const [id, preset] of Object.entries(palettes)) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.value = id;
-    const swatch = document.createElement("span");
-    swatch.className = "swatch";
-    swatch.ariaHidden = "true";
-    swatch.textContent = "Аа";
-    swatch.style.fontFamily = fonts[preset.font];
-    const label = document.createTextNode("");
-    button.append(swatch, label);
-    onLanguage(() => (label.data = t(preset.label)));
-    button.onclick = () => {
-      prefs.palette = id;
+  for (const group of document.querySelectorAll(".palette-options"))
+    for (const [id, preset] of Object.entries(palettes)) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.value = id;
+      const swatch = document.createElement("span");
+      swatch.className = "swatch";
+      swatch.ariaHidden = "true";
+      swatch.textContent = "Аа";
+      swatch.style.fontFamily = fonts[preset.font];
+      const label = document.createTextNode("");
+      button.append(swatch, label);
+      onLanguage(() => (label.data = t(preset.label)));
+      button.onclick = () => {
+        prefs.palette = id;
+        persist();
+      };
+      group.append(button);
+    }
+  for (const [id, pref] of [
+    ["welcomeTheme", "theme"],
+    ["welcomeFamily", "family"],
+  ]) {
+    byId(id).oninput = (e) => {
+      prefs[pref] = e.target.value;
       persist();
     };
-    byId("palettes").append(button);
   }
   resetControls();
   for (const id of ["theme", "family", "size", "width", "leading"]) {
@@ -128,8 +141,10 @@ export function settings() {
     resetControls();
     persist();
   };
-  byId("language").value = language;
-  byId("language").onchange = (e) => setLanguage(e.target.value);
+  for (const id of ["language", "welcomeLanguage"]) {
+    byId(id).onchange = (e) => setLanguage(e.target.value);
+    onLanguage(() => (byId(id).value = language));
+  }
   onLanguage(apply);
   media.addEventListener("change", apply);
   apply();

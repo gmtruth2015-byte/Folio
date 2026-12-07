@@ -1,6 +1,6 @@
 {
   "productName": "Folio",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "identifier": "studio.folio.writer",
   "build": {
     "beforeDevCommand": "npm run dev -- --port 1420 --strictPort",

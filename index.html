@@ -127,6 +127,64 @@
       </main>
     </div>
     <div id="menu" hidden></div>
+    <dialog id="welcome" aria-labelledby="welcomeTitle">
+      <div class="welcome-layout">
+        <div class="welcome-preview">
+          <div class="welcome-brand">
+            <span class="mark" aria-hidden="true">❧</span>Folio
+          </div>
+          <figure class="specimen">
+            <figcaption>Образец текста</figcaption>
+            <div class="specimen-title">Дом у воды</div>
+            <p>
+              К вечеру вода поднялась до нижней ступеньки. Вера поставила сумку
+              на крыльцо и прислушалась.
+            </p>
+          </figure>
+        </div>
+        <div class="welcome-content">
+          <h1 id="welcomeTitle">Добро пожаловать</h1>
+          <div class="welcome-pair">
+            <div class="welcome-field">
+              <label for="welcomeLanguage">Язык интерфейса</label
+              ><select id="welcomeLanguage" data-options="language"></select>
+            </div>
+            <div class="welcome-field">
+              <label for="welcomeTheme">Тема</label
+              ><select id="welcomeTheme" data-options="theme"></select>
+            </div>
+          </div>
+          <div class="welcome-field">
+            <span id="welcomePaletteLabel">Палитра</span>
+            <div
+              id="welcomePalettes"
+              class="palette-options"
+              role="group"
+              aria-labelledby="welcomePaletteLabel"
+            ></div>
+          </div>
+          <div class="welcome-field">
+            <label for="welcomeFamily">Шрифт текста</label
+            ><select id="welcomeFamily" data-options="family"></select>
+          </div>
+          <div class="welcome-vault">
+            <label for="welcomeVault">Хранилище</label>
+            <div>
+              <select
+                id="welcomeVault"
+                aria-describedby="welcomeVaultHint"
+              ></select>
+              <button type="button" id="welcomeChoose">
+                <i data-icon="folder-input"></i>Выбрать папку…
+              </button>
+            </div>
+            <p id="welcomeVaultHint"></p>
+          </div>
+          <p id="welcomeError" role="alert" hidden></p>
+          <button id="finishWelcome">Открыть редактор</button>
+        </div>
+      </div>
+    </dialog>
     <dialog id="settings" aria-labelledby="settingsTitle">
       <div class="settings-head">
         <h2 id="settingsTitle">Настройки</h2>
@@ -177,7 +235,12 @@
             </select></label
           >
           <h3>Стиль рабочего места</h3>
-          <div id="palettes" role="group" aria-label="Палитра"></div>
+          <div
+            id="palettes"
+            class="palette-options"
+            role="group"
+            aria-label="Палитра"
+          ></div>
           <div class="preview"><p id="previewLine"></p></div>
           <label
             >Тема<select id="theme">
@@ -209,6 +272,7 @@
             ><input id="leading" type="range" min="1.25" max="2.25" step=".05"
           /></label>
           <button id="restoreStyle">Вернуть исходное оформление</button>
+          <button id="reopenWelcome">Открыть приветственный экран</button>
         </section>
       </div>
     </dialog>

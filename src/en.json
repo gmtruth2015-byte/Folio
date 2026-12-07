@@ -171,5 +171,14 @@
   "; последняя · ": "; last · ",
   " (копия)": " (copy)",
   "Файл изменился снаружи. Ваши правки сохранены отдельно: ": "The file changed on disk. Your edits were saved separately: ",
-  "К вечеру вода поднялась до нижней ступеньки.": "By evening the water had reached the bottom step."
+  "К вечеру вода поднялась до нижней ступеньки.": "By evening the water had reached the bottom step.",
+  "Открыть приветственный экран": "Open welcome screen",
+  "Образец текста": "Writing sample",
+  "Дом у воды": "The house by the water",
+  "К вечеру вода поднялась до нижней ступеньки. Вера поставила сумку на крыльцо и прислушалась.": "By evening the water had reached the bottom step. Vera set her bag on the porch and listened.",
+  "Добро пожаловать": "Welcome to Folio",
+  "Выбрать папку…": "Choose folder…",
+  "Открыть редактор": "Open editor",
+  "Здесь хранятся файлы .md. Можно выбрать папку Obsidian.": "Your .md files live here. You can also choose an Obsidian vault.",
+  "Папка недоступна. Выберите другую папку или подключите хранилище.": "This folder is unavailable. Choose a different folder or reconnect your vault."
 }

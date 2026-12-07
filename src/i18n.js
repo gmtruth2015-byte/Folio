@@ -21,10 +21,11 @@ export function bindChrome(root) {
   while (walker.nextNode()) {
     const node = walker.currentNode,
       raw = node.data,
-      key = raw.trim();
+      source = raw.trim(),
+      key = source.replace(/\s+/g, " ");
     if (Object.hasOwn(english, key))
       bindings.push(() => {
-        node.data = raw.replace(key, t(key));
+        node.data = language === "ru" ? raw : raw.replace(source, () => t(key));
       });
   }
   for (const element of [

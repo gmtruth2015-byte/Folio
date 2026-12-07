@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 // Exercise the real editor and its keyboard/pointer handlers with an isolated IPC store.
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page }, testInfo) => {
   await page.addInitScript(() => {
     window.__TAURI_INTERNALS__ = {
       metadata: {
@@ -32,13 +32,29 @@ test.beforeEach(async ({ page }) => {
           return;
         }
 
-        if (cmd === "vault_path")
+        if (cmd === "vault_path") {
+          const root = localStorage.testRoot || "/cloud/Folio";
           return {
-            root: "/cloud/Folio",
+            root,
             cloud: "/cloud/Folio",
-            available: true,
-            paths: [],
+            available: !sessionStorage.testOffline || root !== "/cloud/Folio",
+            paths: JSON.parse(localStorage.testPaths || "[]"),
           };
+        }
+        if (cmd === "choose_vault") {
+          const result = sessionStorage.testPick;
+          if (result === "error") throw "Папка недоступна";
+          if (!result) return null;
+          localStorage.testRoot = result;
+          localStorage.testPaths = JSON.stringify([
+            ...new Set([...JSON.parse(localStorage.testPaths || "[]"), result]),
+          ]);
+          return result;
+        }
+        if (cmd === "switch_vault") {
+          localStorage.testRoot = args.path;
+          return;
+        }
         if (cmd === "entries")
           return {
             notes: docs.filter((d) => (d.title + d.plain).includes(args.query)),
@@ -89,7 +105,11 @@ test.beforeEach(async ({ page }) => {
   });
   await page.goto("/");
   await expect(page.locator("#error")).toHaveText("");
-  await expect(page.locator("#app")).not.toHaveAttribute("inert", "");
+  await expect(page.locator("#welcome")).toBeVisible();
+  if (!testInfo.tags.includes("@welcome")) {
+    await page.locator("#finishWelcome").click();
+    await expect(page.locator("#app")).not.toHaveAttribute("inert", "");
+  }
 });
 test("table creation, Tab, row operations, resizing and persistence", async ({
   page,
@@ -376,7 +396,10 @@ test("switches the live interface and native menu language without editing the m
 }) => {
   const original = await page.locator(".tiptap").innerHTML();
   await page.locator("#settingsBtn").click();
-  await page.getByLabel("Язык интерфейса").selectOption("en");
+  await page
+    .locator("#settings")
+    .getByLabel("Язык интерфейса")
+    .selectOption("en");
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   for (const name of ["Editor", "Vaults", "Appearance"])
     await page.getByRole("button", { name, exact: true }).click();
@@ -421,7 +444,10 @@ test("switches the live interface and native menu language without editing the m
   await expect(page.locator("#title")).toHaveValue("Untitled");
   await contextAction(page, page.locator(".docTab.current"), null, "Close tab");
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByLabel("Interface language").selectOption("ru");
+  await page
+    .locator("#settings")
+    .getByLabel("Interface language")
+    .selectOption("ru");
   await expect(page.getByRole("heading", { name: "Настройки" })).toBeVisible();
 });
 
@@ -595,7 +621,10 @@ test("every table and text context command has an English label, and copied cell
   const tableRu = await readGroup("Таблица"),
     textRu = await readGroup("Текст");
   await page.locator("#settingsBtn").click();
-  await page.getByLabel("Язык интерфейса").selectOption("en");
+  await page
+    .locator("#settings")
+    .getByLabel("Язык интерфейса")
+    .selectOption("en");
   await page.locator("#closeSettings").click();
   expect(await readGroup("Table")).toEqual(
     tableRu.map((s) => labels.default[s]),
@@ -617,3 +646,142 @@ test("every table and text context command has an English label, and copied cell
   await contextAction(page, first, null, "Paste");
   await expect(table.locator("tr").nth(1).locator("td")).toHaveText(original);
 });
+
+test(
+  "welcome configures the live writing sample, saves preferences and opens the editor",
+  { tag: "@welcome" },
+  async ({ page }) => {
+    const welcome = page.locator("#welcome");
+    await expect(welcome).toHaveAccessibleName("Добро пожаловать");
+    await expect(page.locator("#welcomeVault")).toHaveValue("/cloud/Folio");
+    expect(await page.evaluate(() => localStorage.testDocs)).toBeUndefined();
+    await page.setViewportSize({ width: 760, height: 520 });
+    await expect(page.locator("#finishWelcome")).toBeInViewport();
+    await welcome.getByLabel("Язык интерфейса").selectOption("en");
+    await expect(welcome).toHaveAccessibleName("Welcome to Folio");
+    await expect(welcome.locator(".specimen p")).toContainText("By evening");
+    await expect(page.locator("#welcomeChoose")).toHaveAccessibleName("Choose folder…");
+    await welcome.getByLabel("Theme", { exact: true }).selectOption("dark");
+    await welcome.getByRole("button", { name: "Blue ink" }).click();
+    await welcome.getByLabel("Writing font").selectOption("plex");
+    await expect(welcome.locator(".specimen p")).toHaveCSS(
+      "font-family",
+      /"IBM Plex Mono"/,
+    );
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await expect(page.locator("#finishWelcome")).toBeInViewport();
+    if (process.env.FOLIO_CAPTURE_WELCOME)
+      await page.screenshot({
+        path: process.env.FOLIO_CAPTURE_WELCOME + "/welcome-small.png",
+      });
+    await welcome.getByRole("button", { name: "Open editor" }).click();
+    await expect(page.locator("#app")).not.toHaveAttribute("inert", "");
+    await page.reload();
+    await expect(page.locator("#app")).not.toHaveAttribute("inert", "");
+    await expect(welcome).toBeHidden();
+    await page.locator("#settingsBtn").click();
+    await expect(page.locator("#family")).toHaveValue("plex");
+    await expect(page.locator("#theme")).toHaveValue("dark");
+    await page.getByRole("button", { name: "Open welcome screen" }).click();
+    await expect(
+      welcome.getByRole("button", { name: "Blue ink" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("Escape");
+    await expect(welcome).toBeHidden();
+    await expect(page.locator("#title")).toHaveValue("Дом у воды");
+  },
+);
+
+test(
+  "welcome handles vault picker cancellation, failure, offline iCloud and an Obsidian folder",
+  { tag: "@welcome" },
+  async ({ page }) => {
+    await page.evaluate(() => (sessionStorage.testOffline = "yes"));
+    await page.reload();
+    await expect(page.locator("#welcomeVaultHint")).toContainText(
+      "Папка недоступна",
+    );
+    const pick = page.locator("#welcomeChoose");
+    await pick.click();
+    await expect(page.locator("#finishWelcome")).toBeEnabled();
+    await expect(page.locator("#welcomeVault")).toHaveValue("/cloud/Folio");
+    await page.evaluate(() => (sessionStorage.testPick = "error"));
+    await pick.click();
+    await expect(page.locator("#welcomeError")).toHaveText("Папка недоступна");
+    await page.evaluate(() => (sessionStorage.testPick = "/local/Рукописи"));
+    await pick.click();
+    await expect(page.locator("#welcomeVault")).toHaveValue("/local/Рукописи");
+    await expect(page.locator("#welcomeError")).toBeHidden();
+    await page.locator("#finishWelcome").click();
+    await expect(page.locator("#app")).not.toHaveAttribute("inert", "");
+    await expect(page.locator("#vaultName")).toHaveText("Рукописи");
+    await expect(page.locator("#startPage")).toBeVisible();
+    expect(await page.evaluate(() => localStorage.testDocs)).toBeUndefined();
+  },
+);
+
+test(
+  "an existing writer sees their vault, language and appearance on upgrade and keeps the open manuscript",
+  { tag: "@welcome" },
+  async ({ page }) => {
+    await page.evaluate(() => {
+      localStorage.testRoot = "/local/Notes";
+      localStorage.testPaths = JSON.stringify(["/local/Notes"]);
+      localStorage.testDocs = JSON.stringify([
+        {
+          id: 7,
+          title: "Draft",
+          content: "My existing manuscript.",
+          plain: "My existing manuscript.",
+          relative: "Draft.md",
+        },
+      ]);
+      localStorage.setItem(
+        "folio.settings",
+        JSON.stringify({
+          palette: "graphite",
+          family: "serif",
+          theme: "light",
+        }),
+      );
+      localStorage.setItem("folio.language", "en");
+      localStorage.setItem("folio.current", "7");
+      localStorage.setItem(
+        "folio.tabs./local/Notes",
+        JSON.stringify({ ids: [7], active: 7 }),
+      );
+    });
+    await page.reload();
+    await expect(page.locator("#welcome")).toHaveAccessibleName(
+      "Welcome to Folio",
+    );
+    await expect(page.locator("#welcomeVault")).toHaveValue("/local/Notes");
+    await expect(page.locator("#welcomeFamily")).toHaveValue("serif");
+    await expect(
+      page.locator("#welcome").getByRole("button", { name: "Graphite" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await page.locator("#finishWelcome").click();
+    await expect(page.locator(".tiptap")).toHaveText("My existing manuscript.");
+    await expect(page.getByRole("tab", { name: "Draft" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  },
+);
+
+test(
+  "first-run welcome fits a Mac desktop window",
+  { tag: "@welcome" },
+  async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page.locator("#finishWelcome")).toBeInViewport();
+    if (process.env.FOLIO_CAPTURE_WELCOME)
+      await page.screenshot({
+        path: process.env.FOLIO_CAPTURE_WELCOME + "/welcome.png",
+      });
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#app")).not.toHaveAttribute("inert", "");
+    await expect(page.locator("#title")).toHaveValue("Дом у воды");
+  },
+);
