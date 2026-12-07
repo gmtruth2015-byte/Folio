@@ -365,7 +365,7 @@ test("import, search, favorites and export remain usable in the smallest window"
     mimeType: "text/markdown",
     buffer: Buffer.from("## Путевые заметки\n\nЛес у реки."),
   });
-  await expect(page.locator(".tiptap h2")).toHaveText("Путевые заметки");
+  await expect(page.locator(".tiptap h2")).toHaveText(["Путевые заметки"]);
   await page.locator("#star").click();
   await page.locator("#stars").click();
   await expect(page.locator(".note")).toHaveCount(1);
