@@ -1,0 +1,204 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod store;
+mod vault;
+use rusqlite::Connection;
+use serde::Serialize;
+use std::{
+    fs,
+    io::Write,
+    sync::{Mutex, MutexGuard},
+};
+use tauri::{Manager, State};
+use vault::Vault;
+
+struct Library(Mutex<Vault>);
+type Result<T> = std::result::Result<T, String>;
+fn message(e: impl std::fmt::Display) -> String {
+    e.to_string()
+}
+impl Library {
+    fn db(&self) -> Result<MutexGuard<'_, Vault>> {
+        self.0.lock().map_err(message)
+    }
+}
+#[tauri::command]
+fn entries(state: State<Library>, query: String) -> Result<Vec<vault::Item>> {
+    state.db()?.list(&query)
+}
+#[tauri::command]
+fn vault_path(state: State<Library>) -> Result<serde_json::Value> {
+    let v = state.db()?;
+    let mut stmt =
+        v.db.prepare("SELECT path FROM roots ORDER BY path")
+            .map_err(message)?;
+    let paths = stmt
+        .query_map([], |r| r.get::<_, String>(0))
+        .map_err(message)?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .map_err(message)?;
+    Ok(
+        serde_json::json!({"root":v.root,"cloud":v.cloud,"paths":paths,"available":v.root.is_dir() || (v.root==v.cloud && v.cloud.parent().is_some_and(std::path::Path::is_dir))}),
+    )
+}
+#[tauri::command]
+fn switch_vault(state: State<Library>, path: String) -> Result<()> {
+    let mut v = state.db()?;
+    let root = std::path::PathBuf::from(&path);
+    if root == v.cloud {
+        if !root.is_dir() {
+            std::fs::create_dir(&root)
+                .map_err(|_| "Включите iCloud Drive, чтобы открыть это хранилище.")?;
+        }
+    } else if !v
+        .db
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM roots WHERE path=?)",
+            [path],
+            |r| r.get::<_, bool>(0),
+        )
+        .map_err(message)?
+    {
+        return Err("Сначала подключите папку".into());
+    }
+    v.choose(&root)
+}
+#[tauri::command]
+async fn choose_vault(state: State<'_, Library>) -> Result<Option<String>> {
+    let Some(folder) = rfd::AsyncFileDialog::new().pick_folder().await else {
+        return Ok(None);
+    };
+    let mut v = state.db()?;
+    v.choose(folder.path())?;
+    Ok(Some(v.root.display().to_string()))
+}
+#[tauri::command]
+fn create_note(state: State<Library>, title: String, content: String) -> Result<i64> {
+    state.db()?.create(&title, &content)
+}
+#[tauri::command]
+fn read_note(state: State<Library>, id: i64) -> Result<(String, String)> {
+    state.db()?.read(id)
+}
+#[tauri::command]
+fn save_note(
+    state: State<Library>,
+    id: i64,
+    title: String,
+    content: String,
+    base: String,
+) -> Result<vault::Saved> {
+    state.db()?.save(id, &title, &content, &base)
+}
+#[tauri::command]
+fn favorite(state: State<Library>, id: i64, value: bool) -> Result<()> {
+    state
+        .db()?
+        .db
+        .execute(
+            "UPDATE notes SET favorite=?1 WHERE id=?2",
+            rusqlite::params![value, id],
+        )
+        .map_err(message)?;
+    Ok(())
+}
+#[derive(Serialize)]
+struct Version {
+    id: i64,
+    title: String,
+    saved: i64,
+}
+#[tauri::command]
+fn versions(state: State<Library>, id: i64) -> Result<Vec<Version>> {
+    let db = state.db()?;
+    let mut statement = db
+        .db
+        .prepare("SELECT id,title,saved FROM versions WHERE note=? ORDER BY id DESC")
+        .map_err(message)?;
+    let rows = statement
+        .query_map([id], |r| {
+            Ok(Version {
+                id: r.get(0)?,
+                title: r.get(1)?,
+                saved: r.get(2)?,
+            })
+        })
+        .map_err(message)?;
+    rows.collect::<rusqlite::Result<Vec<_>>>().map_err(message)
+}
+#[tauri::command]
+fn read_version(state: State<Library>, id: i64) -> Result<(String, String)> {
+    state
+        .db()?
+        .db
+        .query_row("SELECT title,content FROM versions WHERE id=?", [id], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })
+        .map_err(message)
+}
+#[tauri::command]
+async fn export_html(title: String, html: String) -> Result<bool> {
+    let safe: String = title
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || c == ' ' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .take(100)
+        .collect();
+    let Some(file) = rfd::AsyncFileDialog::new()
+        .add_filter("HTML", &["html"])
+        .set_file_name(format!("{safe}.html"))
+        .save_file()
+        .await
+    else {
+        return Ok(false);
+    };
+    let path = file.path();
+    let mut tmp = tempfile::NamedTempFile::new_in(path.parent().ok_or("Недоступная папка")?)
+        .map_err(message)?;
+    tmp.write_all(html.as_bytes()).map_err(message)?;
+    tmp.as_file().sync_all().map_err(message)?;
+    tmp.persist(path).map_err(message)?;
+    Ok(true)
+}
+fn main() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.set_focus();
+            }
+        }))
+        .setup(|app| {
+            let path = app.path().app_data_dir()?;
+            fs::create_dir_all(&path)?;
+            let db = Connection::open(path.join("folio.sqlite3"))?;
+            #[cfg(target_os = "macos")]
+            let drive = app
+                .path()
+                .home_dir()?
+                .join("Library/Mobile Documents/com~apple~CloudDocs");
+            #[cfg(not(target_os = "macos"))]
+            let drive = app.path().home_dir()?.join("iCloudDrive");
+            let vault = Vault::open(db, drive.join("Folio"))?;
+            app.manage(Library(Mutex::new(vault)));
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            vault_path,
+            switch_vault,
+            choose_vault,
+            entries,
+            create_note,
+            read_note,
+            save_note,
+            favorite,
+            versions,
+            read_version,
+            export_html
+        ])
+        .run(tauri::generate_context!())
+        .expect("Folio failed to start");
+}

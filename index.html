@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Folio</title>
+  </head>
+  <body>
+    <div id="app">
+      <aside>
+        <header class="brand"><span class="mark">❧</span>Folio</header>
+        <button class="new" id="new">
+          <i data-icon="plus"></i> Новый документ
+        </button>
+        <label class="search"
+          ><i data-icon="search"></i
+          ><input
+            id="query"
+            type="search"
+            placeholder="Поиск по текстам"
+            aria-label="Поиск по текстам"
+          /><kbd>⌘K</kbd></label
+        >
+        <nav>
+          <button id="all" class="nav active">
+            <i data-icon="library-big"></i>Все документы</button
+          ><button id="stars" class="nav">
+            <i data-icon="star"></i>Избранное
+          </button>
+        </nav>
+        <div class="listlabel">Документы <span id="count"></span></div>
+        <div id="notes"></div>
+        <button id="import"><i data-icon="file-text"></i> Импорт текста</button
+        ><input id="file" type="file" accept=".html,.htm,.txt,.md" hidden />
+        <button id="settingsBtn">Настройки</button>
+        <div class="local">
+          <i data-icon="hard-drive"></i
+          ><span id="vaultName">Локальная библиотека</span>
+        </div>
+      </aside>
+      <main>
+        <header class="top">
+          <button
+            id="focus"
+            title="Показать или скрыть библиотеку"
+            aria-label="Показать или скрыть библиотеку"
+          >
+            <i data-icon="panel-left"></i></button
+          ><span class="crumb">Библиотека</span><span class="slash">/</span
+          ><span id="crumb"></span><span class="push"></span
+          ><button id="sourceToggle" title="Переключить режим Markdown">
+            Markdown</button
+          ><button id="star" title="В избранное" aria-label="В избранное">
+            <i data-icon="star"></i></button
+          ><button
+            id="history"
+            title="История версий"
+            aria-label="История версий"
+          >
+            <i data-icon="history"></i></button
+          ><button id="export"><i data-icon="download"></i> Экспорт</button>
+        </header>
+        <div id="toolbar" role="toolbar" aria-label="Форматирование"></div>
+        <div id="scroll">
+          <article>
+            <div class="paperlabel"><i data-icon="feather"></i> Рукопись</div>
+            <input
+              id="title"
+              placeholder="Без названия"
+              aria-label="Название документа"
+            />
+            <div id="editor"></div>
+            <textarea
+              hidden
+              id="source"
+              spellcheck="false"
+              aria-label="Исходный Markdown"
+            ></textarea>
+          </article>
+        </div>
+        <footer>
+          <span class="dot"></span
+          ><span id="status" role="status">Открытие…</span
+          ><span class="push"></span><span id="words"></span>
+        </footer>
+      </main>
+    </div>
+    <div id="menu" hidden></div>
+    <dialog id="settings">
+      <h2>Настройки</h2>
+      <section>
+        <h3>Хранилище</h3>
+        <select id="vaultSelect" aria-label="Активное хранилище"></select>
+        <div id="vaultPath"></div>
+        <button id="chooseVault">Подключить папку Obsidian…</button
+        ><button id="rescan">Обновить список</button>
+      </section>
+      <section>
+        <h3>Оформление</h3>
+        <label
+          >Тема<select id="theme">
+            <option value="system">Как в системе</option>
+            <option value="light">Светлая</option>
+            <option value="dark">Тёмная</option>
+          </select></label
+        >
+        <label
+          >Шрифт текста<select id="family">
+            <option value="serif">С засечками</option>
+            <option value="sans">Без засечек</option>
+          </select></label
+        >
+        <label
+          >Размер текста <output id="sizeValue"></output
+          ><input id="size" type="range" min="14" max="26"
+        /></label>
+        <label
+          >Ширина страницы <output id="widthValue"></output
+          ><input id="width" type="range" min="650" max="1300" step="10"
+        /></label>
+      </section>
+      <button id="closeSettings">Готово</button>
+    </dialog>
+    <dialog id="dialog">
+      <h2>История версий</h2>
+      <p>Открой версию отдельной копией.</p>
+      <div id="versions"></div>
+      <button id="closeDialog">Закрыть</button>
+    </dialog>
+    <button id="notice" hidden title="Закрыть уведомление"></button>
+    <div id="error" role="alert" hidden></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
