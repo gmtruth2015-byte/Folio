@@ -592,3 +592,4 @@ article {
   width: 100%;
   margin-bottom: 10px;
 }
+#cloudState:not(:empty){margin-right:8px}#cloudState.cloud-error{color:#985027}[data-theme=dark] #cloudState.cloud-error{color:#e6ab83}

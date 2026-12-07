@@ -204,7 +204,7 @@ impl Vault {
         out.sort_by_cached_key(|e| e.relative.to_lowercase());
         Ok(out)
     }
-    fn location(&self, id: i64) -> Result<PathBuf> {
+    pub fn location(&self, id: i64) -> Result<PathBuf> {
         let rel: String = self
             .db
             .query_row(

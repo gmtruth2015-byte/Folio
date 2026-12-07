@@ -80,6 +80,15 @@ $("#source").oninput = () => {
   stage();
 };
 
+async function updateCloud(){
+  const id=current;const field=$("#cloudState");
+  if(!id){field.textContent="";return;}
+  const value=await invoke("cloud_status",{id});
+  if(id!==current)return;
+  field.textContent=["","iCloud · в очереди","iCloud · отправка…","iCloud · загружено","iCloud · ошибка отправки"][value]||"";
+  field.classList.toggle("cloud-error",value===4);
+  field.title=value===4?"Файл сохранён в папке. Проверьте сеть и учётную запись в настройках iCloud Drive.":"Статус файла по данным macOS";
+}
 function countWords() {
   const plain = sourceMode ? liveText : editor.getText();
   $("#words").textContent =
@@ -145,6 +154,7 @@ function flush() {
       }
       if (!pending.size) {
         status("Сохранено в папке");
+        action(updateCloud)();
         $("#error").hidden = true;
       }
     });
@@ -211,6 +221,7 @@ async function openDoc(id) {
   $("#title").disabled = false;
   $("#source").disabled = false;
   current = id;
+  action(updateCloud)();
   $("#title").value = latest?.title ?? title;
   $("#crumb").textContent = $("#title").value || "Без названия";
   localStorage.setItem("folio.current", id);
@@ -356,6 +367,7 @@ document.addEventListener("keydown", (e) => {
 });
 function empty() {
   current = null;
+  $("#cloudState").textContent="";
   baseText = liveText = "";
   loadContent(blank);
   mode(false);
@@ -432,6 +444,7 @@ async function syncDisk() {
     return;
   syncing = true;
   try {
+    await updateCloud();
     const turn = switchEpoch,
       id = current;
     await refresh();

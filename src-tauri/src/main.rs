@@ -22,6 +22,29 @@ impl Library {
     }
 }
 #[tauri::command]
+fn cloud_status(state: State<Library>, id: i64) -> Result<i32> {
+    let vault = state.db()?;
+    let path = vault.location(id)?;
+    #[cfg(target_os = "macos")]
+    {
+        use std::{
+            ffi::{c_char, CString},
+            os::unix::ffi::OsStrExt,
+        };
+        extern "C" {
+            fn folio_cloud_status(path: *const c_char) -> i32;
+        }
+        let native = CString::new(path.as_os_str().as_bytes()).map_err(message)?;
+        // The NSString initializer copies this valid, NUL-terminated path synchronously.
+        Ok(unsafe { folio_cloud_status(native.as_ptr()) })
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = path;
+        Ok(0)
+    }
+}
+#[tauri::command]
 fn entries(state: State<Library>, query: String) -> Result<Vec<vault::Item>> {
     state.db()?.list(&query)
 }
@@ -187,6 +210,7 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            cloud_status,
             vault_path,
             switch_vault,
             choose_vault,
