@@ -7,6 +7,11 @@ import {
   selectedRect,
 } from "@tiptap/pm/tables";
 import { t, onLanguage } from "./i18n.js";
+import {
+  paragraphGaps,
+  setParagraphGap,
+  toggleParagraphAlignment,
+} from "./table-layout.js";
 import { tableActions } from "./table-actions.js";
 
 const action = (label, run, enabled = true) => ({ label, run, enabled });
@@ -93,7 +98,26 @@ function editorActions(editor) {
   return [
     { label: "Текст", children: styles },
     editor.isActive("table")
-      ? { label: "Таблица", children: tableActions(editor) }
+      ? {
+          label: "Таблица",
+          children: [
+            {
+              label: "Выровнять абзацы по столбцам",
+              checked: !!editor.getAttributes("table").alignParagraphs,
+              run: () => toggleParagraphAlignment(editor),
+            },
+            {
+              label: "Интервал между абзацами в таблице",
+              children: paragraphGaps.map(([value, label]) => ({
+                label,
+                checked:
+                  value === (editor.getAttributes("table").paragraphGap ?? ""),
+                run: () => setParagraphGap(editor, value),
+              })),
+            },
+            ...tableActions(editor),
+          ],
+        }
       : {
           label: "Вставить таблицу",
           grid: true,

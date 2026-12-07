@@ -1,4 +1,9 @@
 {
+  "Выровнять абзацы по столбцам": "Align paragraphs across columns",
+  "Выровнять абзацы": "Align paragraphs",
+  "Интервал между абзацами в таблице": "Paragraph spacing in table",
+  "Интервал по умолчанию": "Default spacing",
+  "Без интервала": "No spacing",
   "Управление окном": "Window controls",
   "Свернуть меню": "Hide sidebar",
   "Показать меню": "Show sidebar",

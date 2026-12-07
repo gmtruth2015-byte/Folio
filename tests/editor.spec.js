@@ -1099,3 +1099,107 @@ test("trash closes the removed tab and restores a manuscript with its pending ed
   await page.locator(".note").filter({ hasText: "Delete me" }).click();
   await expect(page.locator(".tiptap")).toHaveText("before!");
 });
+
+test("translated paragraphs stay level after editing, resizing and reopening Markdown", async ({
+  page,
+}) => {
+  const long = "One much longer paragraph with words that wrap. ".repeat(9);
+  const raw =
+    "<table><tr><td><p><strong>Original</strong></p><p>Second</p><p>Extra</p></td>" +
+    "<td><p>" +
+    long +
+    "</p><p>Translation</p></td></tr></table>\n\n| A | B |\n| --- | --- |\n| X | Y |";
+  await importManuscript(page, "Parallel", raw);
+  const table = page.locator(".tiptap table").first();
+  const next = table.locator("td:first-child > p").nth(1);
+  const firstTranslation = table.locator("td:nth-child(2) > p").first();
+  const difference = () =>
+    table.evaluate((el) => {
+      const top = (p) => {
+        const r = document.createRange();
+        r.selectNodeContents(p);
+        return r.getBoundingClientRect().top;
+      };
+      return Math.abs(
+        top(el.rows[0].cells[0].children[1]) -
+          top(el.rows[0].cells[1].children[1]),
+      );
+    });
+  await next.click();
+  const gap = page.getByRole("combobox", {
+    name: "Интервал между абзацами в таблице",
+  });
+  await gap.selectOption("16");
+  await expect(next).toHaveCSS("margin-top", "16px");
+  const align = page.getByRole("button", {
+    name: "Выровнять абзацы по столбцам",
+  });
+  await expect.poll(difference).toBeGreaterThan(15);
+  await align.click();
+  await expect(align).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(difference).toBeLessThan(1);
+  await page.setViewportSize({ width: 820, height: 840 });
+  await expect.poll(difference).toBeLessThan(1);
+  await firstTranslation.click();
+  await page.keyboard.insertText(long);
+  expect((await firstTranslation.textContent()).length).toBeGreaterThan(
+    long.length * 1.9,
+  );
+  await expect.poll(difference).toBeLessThan(1);
+  await expect(table.locator("td:first-child > p")).toHaveCount(3);
+  await expect(table.locator("strong")).toHaveText("Original");
+  await expect(page.locator(".tiptap table").nth(1)).not.toHaveAttribute(
+    "data-folio-align",
+    "true",
+  );
+  await page.locator("#sourceToggle").click();
+  const source = await page.locator("#source").inputValue();
+  expect(source).toContain('data-folio-gap="16"');
+  expect(source).toContain('data-folio-align="true"');
+  expect(source).not.toContain("data-folio-layout");
+  await page.locator("#sourceToggle").click();
+  await expect.poll(difference).toBeLessThan(1);
+  await expect
+    .poll(() =>
+      page.evaluate(() => JSON.parse(localStorage.testDocs).at(-1).content),
+    )
+    .toContain('data-folio-gap="16"');
+  await page.reload();
+  await next.click();
+  await expect(gap).toHaveValue("16");
+  await expect(align).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(difference).toBeLessThan(1);
+  await align.click();
+  await expect.poll(difference).toBeGreaterThan(15);
+});
+
+test("table layout context controls use English and restore ordinary pipe Markdown", async ({
+  page,
+}) => {
+  await importManuscript(
+    page,
+    "Simple grid",
+    "| A | B |\n| --- | --- |\n| X | Y |",
+  );
+  await page.locator("#settingsBtn").click();
+  await page.locator("#language").selectOption("en");
+  await page.locator("#closeSettings").click();
+  const cell = page.locator(".tiptap td").first();
+  await contextAction(page, cell, "Table", "Paragraph spacing in table");
+  await menuItem(page, "No spacing").click();
+  const table = page.locator(".tiptap table");
+  await expect(table).toHaveAttribute("data-folio-gap", "0");
+  await contextAction(page, cell, "Table", "Align paragraphs across columns");
+  const align = page.getByRole("button", {
+    name: "Align paragraphs across columns",
+  });
+  await expect(align).toHaveAttribute("aria-pressed", "true");
+  await align.click();
+  await page
+    .getByRole("combobox", { name: "Paragraph spacing in table" })
+    .selectOption("");
+  await page.locator("#sourceToggle").click();
+  const raw = await page.locator("#source").inputValue();
+  expect(raw).toMatch(/\|\s*A\s*\|\s*B\s*\|/);
+  expect(raw).not.toContain("<table");
+});

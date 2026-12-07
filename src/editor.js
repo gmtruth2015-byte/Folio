@@ -2,6 +2,12 @@ import { Editor } from "@tiptap/core";
 import { tableActions } from "./table-actions.js";
 import { t, bindChrome, onLanguage } from "./i18n.js";
 import { Markdown } from "@tiptap/markdown";
+import {
+  ManuscriptTableView,
+  paragraphGaps,
+  setParagraphGap,
+  toggleParagraphAlignment,
+} from "./table-layout.js";
 import { PortableTable } from "./markdown.js";
 import StarterKit from "@tiptap/starter-kit";
 import { TableKit } from "@tiptap/extension-table";
@@ -45,7 +51,11 @@ export function mountEditor(onUpdate) {
     extensions: [
       StarterKit.configure({ link: { openOnClick: false } }),
       TableKit.configure({ table: false }),
-      PortableTable.configure({ resizable: true, cellMinWidth: 56 }),
+      PortableTable.configure({
+        resizable: true,
+        cellMinWidth: 56,
+        View: ManuscriptTableView,
+      }),
       Markdown,
     ],
     content: blank,
@@ -197,6 +207,22 @@ export function mountEditor(onUpdate) {
     null,
     "Ячейки",
   );
+  const alignLabel = "Выровнять абзацы по столбцам";
+  const align = button(
+    alignLabel,
+    "align-paragraphs",
+    () => toggleParagraphAlignment(editor),
+    () => !!editor.getAttributes("table").alignParagraphs,
+    null,
+    "Выровнять абзацы",
+  );
+
+  const gap = document.createElement("select");
+  gap.ariaLabel = gap.title = "Интервал между абзацами в таблице";
+  for (const [value, label] of paragraphGaps) gap.add(new Option(label, value));
+  gap.onchange = () => setParagraphGap(editor, gap.value);
+  toolbar.append(gap);
+
   function sync() {
     for (const { b, active, available } of controls) {
       if (active) b.classList.toggle("on", active());
@@ -205,7 +231,13 @@ export function mountEditor(onUpdate) {
     style.value = editor.isActive("heading")
       ? editor.getAttributes("heading").level
       : 0;
-    editTable.style.display = editor.isActive("table") ? "" : "none";
+    const inTable = editor.isActive("table");
+    for (const control of [editTable, align, gap]) control.hidden = !inTable;
+    align.setAttribute(
+      "aria-pressed",
+      String(!!editor.getAttributes("table").alignParagraphs),
+    );
+    gap.value = editor.getAttributes("table").paragraphGap ?? "";
   }
   document.addEventListener("pointerdown", (e) => {
     if (!menu.contains(e.target)) close();

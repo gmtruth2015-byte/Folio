@@ -1,3 +1,4 @@
+import alignParagraphs from "lucide-static/icons/align-vertical-justify-start.svg?raw";
 import trashIcon from "lucide-static/icons/trash-2.svg?raw";
 import outlineIcon from "lucide-static/icons/list-tree.svg?raw";
 import settingsIcon from "lucide-static/icons/settings.svg?raw";
@@ -29,6 +30,7 @@ import icon19 from "lucide-static/icons/file-text.svg?raw";
 import icon20 from "lucide-static/icons/rows-3.svg?raw";
 import icon21 from "lucide-static/icons/columns-3.svg?raw";
 const icons = {
+  "align-paragraphs": alignParagraphs,
   trash: trashIcon,
   outline: outlineIcon,
   settings: settingsIcon,

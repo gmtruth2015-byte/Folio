@@ -1,10 +1,28 @@
 import { generateHTML } from "@tiptap/core";
+import { validGap } from "./table-layout.js";
 import StarterKit from "@tiptap/starter-kit";
 import { Table, TableKit } from "@tiptap/extension-table";
 
 // Pipe tables cover simple grids. HTML inside Markdown also carries spans,
 // multiple block elements and the widths written by ProseMirror.
 export const PortableTable = Table.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      paragraphGap: {
+        default: null,
+        parseHTML: (el) => validGap(el.getAttribute("data-folio-gap")),
+        renderHTML: ({ paragraphGap }) =>
+          paragraphGap === null ? {} : { "data-folio-gap": paragraphGap },
+      },
+      alignParagraphs: {
+        default: false,
+        parseHTML: (el) => el.getAttribute("data-folio-align") === "true",
+        renderHTML: ({ alignParagraphs }) =>
+          alignParagraphs ? { "data-folio-align": "true" } : {},
+      },
+    };
+  },
   renderMarkdown(node, helpers, context) {
     const rich = node.content.some((row, i) =>
       row.content.some(
@@ -18,19 +36,22 @@ export const PortableTable = Table.extend({
           cell.content[0].content?.some((n) => n.type !== "text"),
       ),
     );
-    if (!rich) return this.parent(node, helpers, context);
+    if (
+      !rich &&
+      node.attrs?.paragraphGap == null &&
+      !node.attrs?.alignParagraphs
+    )
+      return this.parent(node, helpers, context);
     const html = generateHTML({ type: "doc", content: [node] }, [
       StarterKit,
-      TableKit,
+      TableKit.configure({ table: false }),
+      PortableTable,
     ]);
     const dom = new DOMParser().parseFromString(html, "text/html");
     const table = dom.querySelector("table");
     table.querySelector("colgroup")?.remove();
-    return (
-      "<table>" +
-      Array.from(table.rows, (r) => r.outerHTML).join("") +
-      "</table>"
-    );
+    table.removeAttribute("style");
+    return table.outerHTML;
   },
 });
 export function splitProperties(raw) {

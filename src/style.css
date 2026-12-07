@@ -315,6 +315,7 @@ article {
   margin: 15px 0 22px;
 }
 .tiptap table {
+  --folio-paragraph-gap: 0.5em;
   border-collapse: collapse;
   table-layout: fixed;
   width: 100%;
@@ -343,7 +344,7 @@ article {
 }
 .tiptap td p + p,
 .tiptap th p + p {
-  margin-top: 0.5em;
+  margin-top: var(--folio-paragraph-gap);
 }
 .column-resize-handle {
   position: absolute;
