@@ -258,6 +258,8 @@ fn set_ui_language(app: tauri::AppHandle, language: String) -> Result<()> {
                     ("Копировать", "Copy"),
                     ("Вставить", "Paste"),
                     ("Выделить всё", "Select All"),
+                    ("", ""),
+                    ("Найти в тексте…", "Find in Document…"),
                 ],
             ),
             ("Вид", "View", vec![("Полный экран", "Toggle Full Screen")]),
@@ -323,6 +325,15 @@ fn install_menu(app: &tauri::App) -> tauri::Result<()> {
         0,
     )?;
     file.remove_at(1)?;
+    let edit = items[2].as_submenu_unchecked();
+    edit.append(&PredefinedMenuItem::separator(handle)?)?;
+    edit.append(&MenuItem::with_id(
+        handle,
+        "folio-find",
+        "Найти в тексте…",
+        true,
+        None::<&str>,
+    )?)?;
     app.set_menu(menu)?;
     app.on_menu_event(|app, event| {
         if let Some(command) = event.id().as_ref().strip_prefix("folio-") {

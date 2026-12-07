@@ -660,7 +660,9 @@ test(
     await welcome.getByLabel("Язык интерфейса").selectOption("en");
     await expect(welcome).toHaveAccessibleName("Welcome to Folio");
     await expect(welcome.locator(".specimen p")).toContainText("By evening");
-    await expect(page.locator("#welcomeChoose")).toHaveAccessibleName("Choose folder…");
+    await expect(page.locator("#welcomeChoose")).toHaveAccessibleName(
+      "Choose folder…",
+    );
     await welcome.getByLabel("Theme", { exact: true }).selectOption("dark");
     await welcome.getByRole("button", { name: "Blue ink" }).click();
     await welcome.getByLabel("Writing font").selectOption("plex");
@@ -785,3 +787,125 @@ test(
     await expect(page.locator("#title")).toHaveValue("Дом у воды");
   },
 );
+
+test("document find crosses inline formatting, searches table cells and preserves Markdown", async ({
+  page,
+}) => {
+  const raw =
+    "Синий **берег**. СИНИЙ БЕРЕГ.\n\n| Место | Перевод |\n| --- | --- |\n| синий берег | shore |\n";
+  await page.locator("#file").setInputFiles({
+    name: "Поиск.md",
+    mimeType: "text/markdown",
+    buffer: Buffer.from(raw),
+  });
+  await expect(page.locator("#title")).toHaveValue("Поиск");
+  const mod = await page.evaluate(() =>
+    /mac/i.test(navigator.platform) ? "Meta" : "Control",
+  );
+  await page.keyboard.press(mod + "+f");
+  const field = page.locator("#findQuery"),
+    count = page.locator("#findCount");
+  await expect(field).toBeFocused();
+  await field.fill("синий берег");
+  await expect(count).toHaveText("1 / 3");
+  await expect(page.locator(".tiptap strong .find-current")).toHaveText(
+    "берег",
+  );
+  await field.press("Enter");
+  await expect(count).toHaveText("2 / 3");
+  await page.locator("#findNext").click();
+  await expect(page.locator(".tiptap td .find-current")).toHaveText(
+    "синий берег",
+  );
+  await page.locator("#findNext").click();
+  await expect(count).toHaveText("1 / 3");
+  await field.press("Shift+Enter");
+  await expect(count).toHaveText("3 / 3");
+  await page.locator("#findCase").click();
+  await expect(count).toHaveText("1 / 1");
+  await field.fill("берег shore");
+  await expect(count).toHaveText("Совпадений нет");
+  await expect(page.locator("#findPrev")).toBeDisabled();
+  await field.fill(".*");
+  await expect(count).toHaveText("Совпадений нет");
+  await field.fill("синий берег");
+  await field.press("Escape");
+  await expect(page.locator("#findBar")).toBeHidden();
+  await expect(page.locator(".find-hit")).toHaveCount(0);
+  expect(await page.evaluate(() => getSelection().toString())).toBe(
+    "синий берег",
+  );
+  await page.locator("#export").click();
+  expect(await page.evaluate(() => sessionStorage.testExport)).not.toContain(
+    "find-current",
+  );
+  expect(
+    await page.evaluate(() => JSON.parse(localStorage.testDocs).at(-1).content),
+  ).toBe(raw);
+});
+test("find in Markdown source scrolls to wrapped results, updates after typing and returns selection", async ({
+  page,
+}) => {
+  const raw =
+    "---\ntags: [проект]\n---\n\n[[Лето]]\n\n" +
+    "длинная строка ".repeat(600) +
+    "[конец] и [КОНЕЦ]";
+  await page.locator("#file").setInputFiles({
+    name: "Source.md",
+    mimeType: "text/markdown",
+    buffer: Buffer.from(raw),
+  });
+  const source = page.locator("#source");
+  await expect(source).toBeVisible();
+  await page.locator("#findButton").click();
+  const field = page.locator("#findQuery");
+  await field.fill("[конец]");
+  await expect(page.locator("#findCount")).toHaveText("1 / 2");
+  await expect(page.locator("#findMirror mark")).toHaveCount(2);
+  await expect
+    .poll(() => source.evaluate((s) => s.scrollTop))
+    .toBeGreaterThan(200);
+  await field.press("Enter");
+  await field.press("Escape");
+  await expect(source).toBeFocused();
+  expect(
+    await source.evaluate((s) =>
+      s.value.slice(s.selectionStart, s.selectionEnd),
+    ),
+  ).toBe("[КОНЕЦ]");
+  await page.locator("#findButton").click();
+  await expect(field).toHaveValue("[КОНЕЦ]");
+  await expect(page.locator("#findCount")).toHaveText("2 / 2");
+  await source.fill(raw + " [конец]");
+  await expect(page.locator("#findCount")).toHaveText("2 / 3");
+  await field.fill("---");
+  await expect(page.locator("#findCount")).toHaveText("1 / 2");
+  await page.locator("#sourceToggle").click();
+  await expect(page.locator("#findCount")).toHaveText("Совпадений нет");
+});
+test("live document find follows tabs, edits, localization and empty tabs", async ({
+  page,
+}) => {
+  await page.locator("#findButton").click();
+  const field = page.locator("#findQuery");
+  await field.fill("калитка");
+  await expect(page.locator("#findCount")).toHaveText("1 / 1");
+  await page.locator("#new").click();
+  await expect(page.locator("#findCount")).toHaveText("Совпадений нет");
+  await page.locator(".tiptap").click();
+  await page.keyboard.insertText("Калитка, калитка");
+  await expect(page.locator("#findCount")).toHaveText("1 / 2");
+  await page.getByRole("tab", { name: "Дом у воды" }).click();
+  await expect(page.locator("#findCount")).toHaveText("1 / 1");
+  await field.fill("xyz");
+  await page.locator("#settingsBtn").click();
+  await page.locator("#language").selectOption("en");
+  await page.locator("#closeSettings").click();
+  await expect(page.locator("#findCount")).toHaveText("No matches");
+  await expect(page.locator("#findButton")).toHaveAccessibleName(
+    "Find in text",
+  );
+  await page.locator("#addTab").click();
+  await expect(page.locator("#findBar")).toBeHidden();
+  await expect(page.locator("#findButton")).toBeDisabled();
+});

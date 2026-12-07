@@ -1,3 +1,4 @@
+import { documentFind } from "./find.js";
 import { installContextMenu } from "./context-menu.js";
 import { t, onLanguage, language, bindChrome } from "./i18n.js";
 import "./style.css";
@@ -64,6 +65,7 @@ const editor = mountEditor(() => {
   liveText = prefix + editor.getMarkdown();
   stage();
 });
+const find = documentFind(editor, () => !!current);
 function mode(raw) {
   sourceMode = raw;
   $("#source").hidden = !raw;
@@ -71,6 +73,7 @@ function mode(raw) {
   $("#toolbar").hidden = raw;
   $("#sourceToggle").textContent = raw ? t("Визуально") : "Markdown";
   $("#sourceToggle").setAttribute("aria-pressed", String(raw));
+  find.refresh(true);
 }
 function renderMarkdown(raw, forceSource) {
   const parts = splitProperties(raw);
@@ -376,6 +379,8 @@ async function openDoc(id) {
   $("#title").disabled = false;
   $("#source").disabled = false;
   current = id;
+  $("#findButton").disabled = false;
+  find.refresh(true);
   action(updateCloud)();
   $("#title").value = latest?.title ?? title;
   $("#crumb").textContent = $("#title").value || t("Без названия");
@@ -537,6 +542,7 @@ const runCommand = commandKeys({
     if (id) return visit(id);
   }),
   save: action(flush),
+  find: find.open,
   search: () => {
     if ($("#library").hidden) $("#focus").click();
     $("#query").focus();
@@ -562,6 +568,8 @@ listen("folio-command", ({ payload }) => {
   if (!modal || payload === "settings") runCommand(payload);
 }).catch(report);
 function empty() {
+  find.close();
+  $("#findButton").disabled = true;
   current = null;
   $("#cloudState").textContent = "";
   baseText = liveText = "";

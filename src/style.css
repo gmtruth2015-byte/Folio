@@ -1288,3 +1288,79 @@ footer {
     margin: 8px 0;
   }
 }
+
+#findButton {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+#findBar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+#findQuery {
+  width: clamp(8em, 25%, 23em);
+  min-width: 0;
+  flex: 0 1 auto;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--paper);
+  color: var(--ink);
+}
+#findCount {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+  margin-right: auto;
+}
+#findBar button {
+  min-width: 26px;
+  min-height: 28px;
+  padding: 3px;
+}
+#findCase[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--selection);
+}
+#findPrev svg {
+  transform: rotate(180deg);
+}
+.find-hit {
+  background: color-mix(in srgb, var(--accent) 23%, var(--paper));
+}
+.find-current {
+  background: color-mix(in srgb, var(--accent) 45%, var(--paper));
+  outline: 1px solid var(--accent);
+}
+.source-area {
+  position: relative;
+}
+#source,
+#findMirror {
+  padding: 2px;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  tab-size: 8;
+  font: calc(var(--writing-size, 17px) * 0.9)/var(--leading, 1.75)
+    var(--source-font, monospace);
+  letter-spacing: normal;
+}
+#source {
+  display: block;
+  position: relative;
+}
+#findMirror {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  color: transparent;
+}
+#findMirror mark {
+  color: transparent;
+}

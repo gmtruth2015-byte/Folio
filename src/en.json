@@ -180,5 +180,12 @@
   "Выбрать папку…": "Choose folder…",
   "Открыть редактор": "Open editor",
   "Здесь хранятся файлы .md. Можно выбрать папку Obsidian.": "Your .md files live here. You can also choose an Obsidian vault.",
-  "Папка недоступна. Выберите другую папку или подключите хранилище.": "This folder is unavailable. Choose a different folder or reconnect your vault."
+  "Папка недоступна. Выберите другую папку или подключите хранилище.": "This folder is unavailable. Choose a different folder or reconnect your vault.",
+  "Найти в тексте": "Find in text",
+  "Поиск в документе": "Find in document",
+  "Учитывать регистр": "Match case",
+  "Следующее совпадение": "Next match",
+  "Предыдущее совпадение": "Previous match",
+  "Закрыть поиск": "Close search",
+  "Совпадений нет": "No matches"
 }

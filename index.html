@@ -89,6 +89,56 @@
           <button id="addTab" aria-label="Новая вкладка" title="Новая вкладка">
             <i data-icon="plus"></i>
           </button>
+          <button
+            id="findButton"
+            aria-label="Найти в тексте"
+            title="Найти в тексте"
+            aria-controls="findBar"
+            aria-expanded="false"
+            disabled
+          >
+            <i data-icon="search"></i>
+          </button>
+        </div>
+        <div id="findBar" role="search" aria-label="Поиск в документе" hidden>
+          <input
+            id="findQuery"
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="Найти в тексте"
+            aria-label="Найти в тексте"
+          />
+          <span id="findCount" role="status"></span>
+          <button
+            id="findCase"
+            aria-label="Учитывать регистр"
+            title="Учитывать регистр"
+            aria-pressed="false"
+          >
+            Aa
+          </button>
+          <button
+            id="findPrev"
+            aria-label="Предыдущее совпадение"
+            title="Предыдущее совпадение"
+          >
+            <i data-icon="chevron-down"></i>
+          </button>
+          <button
+            id="findNext"
+            aria-label="Следующее совпадение"
+            title="Следующее совпадение"
+          >
+            <i data-icon="chevron-down"></i>
+          </button>
+          <button
+            id="findClose"
+            aria-label="Закрыть поиск"
+            title="Закрыть поиск"
+          >
+            <i data-icon="x"></i>
+          </button>
         </div>
         <div id="toolbar" role="toolbar" aria-label="Форматирование"></div>
         <div id="scroll">
@@ -110,12 +160,15 @@
               aria-label="Название документа"
             />
             <div id="editor"></div>
-            <textarea
-              hidden
-              id="source"
-              spellcheck="false"
-              aria-label="Исходный Markdown"
-            ></textarea>
+            <div class="source-area">
+              <div id="findMirror" aria-hidden="true" hidden></div>
+              <textarea
+                hidden
+                id="source"
+                spellcheck="false"
+                aria-label="Исходный Markdown"
+              ></textarea>
+            </div>
           </article>
         </div>
         <footer>
